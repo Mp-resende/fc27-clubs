@@ -29,8 +29,13 @@ def get_public_ea_club(
 ) -> dict[str, object]:
     """Public endpoint: fetch live club info from EA without requiring authentication or DB persistence."""
     data = fetch_ea_public_club(club_id=club_id.strip(), platform=platform)
+    is_live = data.get("source") == "ea_live"
     return {
-        "ok": True,
+        "ok": is_live,
         "club": data,
-        "message": "Dados em tempo real obtidos da EA com cache de 10 minutos. Cadastre o clube para salvar histórico contínuo.",
+        "message": (
+            "Dados em tempo real obtidos da EA com cache de 10 minutos. Cadastre o clube para salvar histórico contínuo."
+            if is_live
+            else (data.get("error") or "Serviço da EA Sports indisponível no momento.")
+        ),
     }

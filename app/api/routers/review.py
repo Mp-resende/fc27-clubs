@@ -10,8 +10,9 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_settings
+from app.api.deps import get_current_user, get_db, get_settings
 from app.config import Settings
+from app.db.models import User
 from app.core.evidence import (
     EvidenceError,
     extract_summary,
@@ -84,7 +85,10 @@ def get_review_queue(db: Session = Depends(get_db)) -> dict[str, object]:
 
 
 @router.post("/review/scan")
-def rescan_matches(db: Session = Depends(get_db)) -> dict[str, object]:
+def rescan_matches(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> dict[str, object]:
     summary = scan_matches(db)
     db.commit()
     return summary
@@ -101,6 +105,7 @@ def confirm_match_result(
     match_id: str,
     payload: ReviewNote | None = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     match = _get_match(db, match_id)
     confirm_match(db, match, payload.note if payload else None)
@@ -113,6 +118,7 @@ def ignore_match_result(
     match_id: str,
     payload: ReviewNote | None = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     match = _get_match(db, match_id)
     ignore_match(db, match, payload.note if payload else None)
@@ -125,6 +131,7 @@ def restore_match_result(
     match_id: str,
     payload: ReviewNote | None = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     match = _get_match(db, match_id)
     confirm_match(db, match, payload.note if payload else None)
@@ -138,6 +145,7 @@ def correct_match_result(
     match_id: str,
     payload: ManualResultIn,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     match = _get_match(db, match_id)
     apply_manual_result(
@@ -160,6 +168,7 @@ async def upload_match_evidence(
     note: str = Form(""),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     match = _get_match(db, match_id)
     data = await file.read()

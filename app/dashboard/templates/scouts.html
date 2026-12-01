@@ -370,12 +370,6 @@
       }, 3500);
     }
 
-    const sampleClubs = {
-      '491230': { name: 'Red Bull SP', games: '196', wins: '138', ppg: '70.4%', skill: '1.790' },
-      '810452': { name: 'Galácticos FC', games: '320', wins: '245', ppg: '76.5%', skill: '1.920' },
-      '160756': { name: 'Atlético BR', games: '284', wins: '204', ppg: '71.8%', skill: '1.845' }
-    };
-
     function quickFillClub(id, name) {
       document.getElementById('ea-club-input').value = id;
       handleEASearch(new Event('submit'));
@@ -394,7 +388,7 @@
         const response = await fetch('/api/v1/public/ea/clubs/' + encodeURIComponent(clubId));
         if (response.ok) {
           const resData = await response.json();
-          if (resData.ok && resData.club) {
+          if (resData.ok && resData.club && resData.club.source === 'ea_live') {
             const c = resData.club;
             document.getElementById('res-club-id').innerText = c.club_id || clubId;
             document.getElementById('res-club-name').innerText = c.name || `Clube #${clubId}`;
@@ -416,26 +410,10 @@
         }
       } catch (err) {}
 
-      setTimeout(() => {
-        btn.disabled = false;
-        btn.innerHTML = `<i data-lucide="search" class="w-4 h-4"></i><span>Buscar na EA</span>`;
-        lucide.createIcons();
-
-        const data = sampleClubs[clubId] || { name: `Clube #${clubId}`, games: '142', wins: '98', ppg: '69.0%', skill: '1.710' };
-        document.getElementById('res-club-id').innerText = clubId;
-        document.getElementById('res-club-name').innerText = data.name;
-        document.getElementById('res-club-games').innerText = data.games;
-        document.getElementById('res-club-wins').innerText = data.wins;
-        document.getElementById('res-club-ppg').innerText = data.ppg;
-        document.getElementById('res-club-skill').innerText = data.skill;
-
-        const monitorId = document.getElementById('monitor-club-id');
-        const monitorName = document.getElementById('monitor-club-name');
-        if (monitorId) monitorId.value = clubId;
-        if (monitorName) monitorName.value = data.name;
-
-        showToast(`Dados atualizados para ${data.name}!`);
-      }, 500);
+      btn.disabled = false;
+      btn.innerHTML = `<i data-lucide="search" class="w-4 h-4"></i><span>Buscar na EA</span>`;
+      lucide.createIcons();
+      showToast('Serviço da EA Sports indisponível no momento. Tente novamente em instantes.');
     }
   </script>
 </body>

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 from typing import Any
 
 import structlog
@@ -7,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, get_settings
+from app.config import Settings
 from app.core.payment import (
     confirm_payment_order,
     create_pix_checkout,
@@ -83,11 +85,28 @@ def check_order_status(
 def simulate_order_pay(
     order_id: str,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     """Development/Sandbox helper: instantly simulate a successful PIX payment."""
+    if not settings.DEBUG:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Simulação de pagamento desabilitada em produção.",
+        )
+
     order = get_order_by_id(db, order_id)
-    if not order:
+    if not order or order.user_id != user.id:
         raise HTTPException(status_code=404, detail="Pedido não encontrado.")
+
+    if order.status == "paid":
+        return {
+            "ok": True,
+            "order_id": order.order_id,
+            "status": order.status,
+            "user_plan": order.user.plan_tier if order.user else None,
+            "message": "Pedido já confirmado anteriormente.",
+        }
 
     confirmed = confirm_payment_order(db, order, gateway_payment_id="sim_pix_123")
     return {
@@ -103,14 +122,35 @@ def simulate_order_pay(
 async def payment_webhook(
     request: Request,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, object]:
     """Universal Webhook handler for Asaas and Mercado Pago."""
+    expected_secret = settings.PAYMENT_WEBHOOK_SECRET.strip()
+    if not expected_secret:
+        if not settings.DEBUG:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Webhook não configurado no servidor.",
+            )
+    else:
+        provided_secret = (
+            request.headers.get("X-Webhook-Secret")
+            or request.headers.get("asaas-access-token")
+            or request.query_params.get("token")
+            or ""
+        )
+        if not hmac.compare_digest(provided_secret, expected_secret):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Assinatura do webhook inválida.",
+            )
+
     try:
         body = await request.json()
     except Exception:
         body = {}
 
-    log.info("payment.webhook_received", body=body)
+    log.info("payment.webhook_received", webhook_event=body.get("event"))
 
     # 1. Asaas format: {"event": "PAYMENT_RECEIVED", "payment": {"id": "...", "externalReference": "ord_..."}}
     event = body.get("event")
@@ -120,6 +160,8 @@ async def payment_webhook(
         if ref:
             order = get_order_by_id(db, ref)
             if order:
+                if order.status == "paid":
+                    return {"ok": True, "processed": "already_paid"}
                 confirm_payment_order(db, order, gateway_payment_id=payment_data.get("id"))
                 return {"ok": True, "processed": "asaas"}
 
@@ -129,6 +171,8 @@ async def payment_webhook(
     if order_id_hint:
         order = get_order_by_id(db, order_id_hint)
         if order:
+            if order.status == "paid":
+                return {"ok": True, "processed": "already_paid"}
             confirm_payment_order(db, order, gateway_payment_id=str(body.get("data", {}).get("id")))
             return {"ok": True, "processed": "mercadopago"}
 

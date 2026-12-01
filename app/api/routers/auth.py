@@ -1,14 +1,17 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, get_settings
+from app.config import Settings
 from app.core.security import (
     create_user_session,
     delete_session,
     hash_password,
+    is_secure_cookie,
+    login_rate_limiter,
     now_iso,
     verify_password,
 )
@@ -44,8 +47,10 @@ class UserResponse(BaseModel):
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(
     data: RegisterRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, object]:
     email_clean = data.email.strip().lower()
     if "@" not in email_clean or "." not in email_clean:
@@ -87,6 +92,7 @@ def register(
         key="fc27_session",
         value=token,
         httponly=True,
+        secure=is_secure_cookie(request, settings.COOKIE_SECURE),
         max_age=30 * 86400,
         samesite="lax",
     )
@@ -105,9 +111,18 @@ def register(
 @router.post("/login")
 def login(
     data: LoginRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict[str, object]:
+    client_ip = request.client.host if request.client else "unknown"
+    if not login_rate_limiter.allow(f"api_login:{client_ip}"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas de login. Aguarde um minuto e tente novamente.",
+        )
+
     email_clean = data.email.strip().lower()
     user = db.query(User).filter(User.email == email_clean).first()
     if not user or not verify_password(data.password, user.salt, user.password_hash):
@@ -121,6 +136,7 @@ def login(
         key="fc27_session",
         value=token,
         httponly=True,
+        secure=is_secure_cookie(request, settings.COOKIE_SECURE),
         max_age=30 * 86400,
         samesite="lax",
     )

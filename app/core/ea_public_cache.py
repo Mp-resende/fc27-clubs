@@ -46,25 +46,29 @@ def fetch_ea_public_club(club_id: str, platform: str = "common-gen5") -> dict[st
         "name": f"Clube {club_id}",
         "matches": [],
         "overall": None,
-        "source": "ea_live",
+        "source": "unavailable",
+        "ok": False,
+        "error": None,
         "fetched_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
-    if client:
+    if client and hasattr(client, "get_club_matches"):
         try:
-            # Query recent matches
-            if hasattr(client, "get_club_matches"):
-                matches = client.get_club_matches(club_id=club_id, match_type="friendlyMatch", count=10)
-                data["matches"] = matches or []
-                if matches and isinstance(matches, list) and len(matches) > 0:
-                    clubs_dict = matches[0].get("clubs", {})
-                    if club_id in clubs_dict:
-                        data["name"] = clubs_dict[club_id].get("details", {}).get("name", data["name"])
+            matches = client.get_club_matches(club_id=club_id, match_type="friendlyMatch", count=10)
+            data["matches"] = matches or []
+            data["source"] = "ea_live"
+            data["ok"] = True
+            if matches and isinstance(matches, list) and len(matches) > 0:
+                clubs_dict = matches[0].get("clubs", {})
+                if club_id in clubs_dict:
+                    data["name"] = clubs_dict[club_id].get("details", {}).get("name", data["name"])
+            with _LOCK:
+                _CACHE[key] = (now + timedelta(minutes=CACHE_TTL_MINUTES), data)
         except Exception as exc:
             log.warning("ea_public_cache.fetch_failed", club_id=club_id, error=str(exc))
-
-    with _LOCK:
-        _CACHE[key] = (now + timedelta(minutes=CACHE_TTL_MINUTES), data)
+            data["error"] = "Não foi possível consultar a EA Sports no momento."
+    else:
+        data["error"] = "Cliente EA Sports indisponível."
 
     return data
 

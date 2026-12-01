@@ -9,8 +9,9 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_db
 from app.api.main import app
+from app.config import settings
 from app.core.payment import PRO_PRICE_CENTS
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password, login_rate_limiter, verify_password
 from app.db.base import Base
 from app.db import models  # noqa: F401
 
@@ -98,7 +99,7 @@ def test_public_ea_cached_endpoint(client: TestClient) -> None:
     assert "fetched_at" in data["club"]
 
 
-def test_checkout_pix_and_webhook_upgrade(client: TestClient) -> None:
+def test_checkout_pix_and_webhook_upgrade(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     # Register
     reg_res = client.post(
         "/api/v1/auth/register",
@@ -123,8 +124,19 @@ def test_checkout_pix_and_webhook_upgrade(client: TestClient) -> None:
     assert status_res.status_code == 200
     assert status_res.json()["status"] == "pending"
 
-    # Simulate payment
-    sim_res = client.post(f"/api/v1/checkout/order/{order_id}/simulate-pay")
+    # Simulate payment is blocked when DEBUG is False (production default)
+    blocked_sim = client.post(
+        f"/api/v1/checkout/order/{order_id}/simulate-pay",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert blocked_sim.status_code == 403
+
+    # Enable DEBUG for sandbox simulation test
+    monkeypatch.setattr(settings, "DEBUG", True)
+    sim_res = client.post(
+        f"/api/v1/checkout/order/{order_id}/simulate-pay",
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert sim_res.status_code == 200
     assert sim_res.json()["status"] == "paid"
     assert sim_res.json()["user_plan"] == "pro"
@@ -202,7 +214,7 @@ def test_dashboard_20_matches_rule(client: TestClient) -> None:
     assert "12345" in exp_res.text
 
 
-def test_payment_webhook_asaas(client: TestClient) -> None:
+def test_payment_webhook_asaas(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     # 1. Register
     reg = client.post(
         "/api/v1/auth/register",
@@ -218,21 +230,37 @@ def test_payment_webhook_asaas(client: TestClient) -> None:
     )
     order_id = order_res.json()["order_id"]
 
-    # 3. Trigger Asaas Webhook
+    payload = {
+        "event": "PAYMENT_RECEIVED",
+        "payment": {
+            "id": "pay_asaas_999",
+            "externalReference": order_id,
+        },
+    }
+
+    # 3. Without configured secret in production, webhook returns 503
+    unconfigured_res = client.post("/api/v1/payments/webhook", json=payload)
+    assert unconfigured_res.status_code == 503
+
+    # 4. With configured secret, invalid token returns 401
+    monkeypatch.setattr(settings, "PAYMENT_WEBHOOK_SECRET", "segredo_asaas_123")
+    invalid_res = client.post(
+        "/api/v1/payments/webhook",
+        json=payload,
+        headers={"asaas-access-token": "errado"},
+    )
+    assert invalid_res.status_code == 401
+
+    # 5. Trigger Asaas Webhook with valid token
     webhook_res = client.post(
         "/api/v1/payments/webhook",
-        json={
-            "event": "PAYMENT_RECEIVED",
-            "payment": {
-                "id": "pay_asaas_999",
-                "externalReference": order_id,
-            },
-        },
+        json=payload,
+        headers={"asaas-access-token": "segredo_asaas_123"},
     )
     assert webhook_res.status_code == 200
     assert webhook_res.json()["processed"] == "asaas"
 
-    # 4. Confirm user upgraded
+    # 6. Confirm user upgraded
     me_res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me_res.json()["plan_tier"] == "pro"
 
@@ -272,3 +300,75 @@ def test_search_club_by_name_and_user_onboarding(client: TestClient) -> None:
     )
     assert add_res.status_code == 303
     assert f"club_id={first_club['club_id']}" in add_res.headers.get("location")
+
+
+def test_logged_in_navbar_across_all_tabs(client: TestClient) -> None:
+    email = "navbar_user@upzin.com"
+    reg_res = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "navbarPassword123"},
+    )
+    assert reg_res.status_code == 201
+    token = reg_res.json()["token"]
+    client.cookies.set("fc27_session", token)
+
+    # Adiciona um clube para que / não redirecione para /meus-clubes
+    client.post("/meus-clubes/adicionar", data={"club_id": "12345", "club_name": "Clube Navbar"})
+
+    tabs = [
+        "/",
+        "/partidas",
+        "/campeonatos",
+        "/revisao",
+        "/jogadores",
+        "/analise",
+        "/h2h",
+        "/explorar",
+        "/status",
+        "/planos",
+    ]
+    for path in tabs:
+        res = client.get(path)
+        assert res.status_code == 200, f"Falha em {path}"
+        assert "Meus Clubes" in res.text, f"Botão 'Meus Clubes' ausente em {path}"
+        assert email in res.text, f"Email do usuário ausente em {path}"
+        assert 'href="/login"' not in res.text, f"Botão 'Entrar' exibido indevidamente em {path}"
+
+
+def test_security_hardening_checks(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 1. Security headers present
+    health_res = client.get("/health")
+    assert health_res.headers.get("x-content-type-options") == "nosniff"
+    assert health_res.headers.get("x-frame-options") == "DENY"
+
+    # 2. Backup endpoint blocked without admin key
+    backup_res = client.post("/api/v1/maintenance/backup")
+    assert backup_res.status_code == 403
+
+    # 3. Public EA unavailable does not report ea_live
+    monkeypatch.setattr("app.core.ea_public_cache._get_ea_client", lambda: None)
+    ea_res = client.get("/api/v1/public/ea/clubs/999999")
+    assert ea_res.status_code == 200
+    ea_data = ea_res.json()
+    assert ea_data["ok"] is False
+    assert ea_data["club"]["source"] == "unavailable"
+
+    # 4. GET /logout is not allowed (POST required)
+    assert client.get("/logout").status_code == 405
+
+    # 5. Unauthenticated mutations are rejected
+    assert client.post("/api/v1/championships", json={"name": "Fake"}).status_code == 401
+    assert client.post("/api/v1/review/scan").status_code == 401
+    dash_post = client.post("/campeonatos", data={"name": "Fake"}, follow_redirects=False)
+    assert dash_post.status_code == 303
+    assert "/login" in dash_post.headers.get("location", "")
+
+    # 6. Login rate limit triggers 429 after 10 attempts
+    login_rate_limiter.reset()
+    for _ in range(10):
+        r = client.post("/api/v1/auth/login", json={"email": "nope@mvl.com", "password": "wrong"})
+        assert r.status_code == 401
+    r_limited = client.post("/api/v1/auth/login", json={"email": "nope@mvl.com", "password": "wrong"})
+    assert r_limited.status_code == 429
+    login_rate_limiter.reset()
+

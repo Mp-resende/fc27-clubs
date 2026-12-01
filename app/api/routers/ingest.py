@@ -6,10 +6,10 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_settings
+from app.api.deps import get_current_user, get_db, get_settings
 from app.api.schemas.ingest import IngestRunInfo
 from app.config import Settings
-from app.db.models import IngestRun
+from app.db.models import IngestRun, TrackedClub, User
 
 log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["ingest"])
@@ -32,12 +32,24 @@ def get_trigger_event() -> threading.Event:
 @router.post("/clubs/{club_id}/sync")
 async def trigger_sync(
     club_id: str,
+    db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    if club_id != settings.CLUB_ID:
-        raise HTTPException(status_code=403, detail="Sync only allowed for configured club")
+    is_tracked = (
+        db.query(TrackedClub)
+        .filter(
+            TrackedClub.user_id == user.id,
+            TrackedClub.club_id == club_id,
+            TrackedClub.is_active == 1,
+        )
+        .first()
+        is not None
+    )
+    if club_id != settings.CLUB_ID and not is_tracked:
+        raise HTTPException(status_code=403, detail="Sync only allowed for your tracked clubs")
     get_trigger_event().set()
-    log.info("ingest.sync_triggered", club_id=club_id)
+    log.info("ingest.sync_triggered", club_id=club_id, user_id=user.id)
     return {"queued": True, "club_id": club_id}
 
 

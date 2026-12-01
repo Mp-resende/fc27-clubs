@@ -8,11 +8,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, get_optional_user
 from app.api.main import app
 from app.db import models  # noqa: F401 – register all ORM models
 from app.db.base import Base
-from app.db.models import Match, MatchClassification
+from app.db.models import Match, MatchClassification, User
 from app.worker.ingestor import ingest
 
 PARSER_VERSION = "parser-3.0"
@@ -65,7 +65,20 @@ def db_with_data(session_factory, ea_client_mock):  # type: ignore[no-untyped-de
         finally:
             db.close()
 
+    def _fake_user() -> User:
+        return User(
+            id=1,
+            email="test_champ@mvl.com",
+            password_hash="x",
+            salt="y",
+            plan_tier="pro",
+            created_at="2026-01-01T00:00:00Z",
+            updated_at="2026-01-01T00:00:00Z",
+        )
+
     app.dependency_overrides[get_db] = _override
+    app.dependency_overrides[get_current_user] = _fake_user
+    app.dependency_overrides[get_optional_user] = _fake_user
     yield
     app.dependency_overrides.clear()
 
@@ -84,7 +97,20 @@ def db_with_two_matches(session_factory, two_match_client):  # type: ignore[no-u
         finally:
             db.close()
 
+    def _fake_user() -> User:
+        return User(
+            id=1,
+            email="test_champ@mvl.com",
+            password_hash="x",
+            salt="y",
+            plan_tier="pro",
+            created_at="2026-01-01T00:00:00Z",
+            updated_at="2026-01-01T00:00:00Z",
+        )
+
     app.dependency_overrides[get_db] = _override
+    app.dependency_overrides[get_current_user] = _fake_user
+    app.dependency_overrides[get_optional_user] = _fake_user
     yield
     app.dependency_overrides.clear()
 

@@ -114,6 +114,7 @@
         Aguardando confirmação do banco...
       </div>
 
+      {% if is_debug %}
       <!-- Helper de Testes Sandbox -->
       <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #30363d; text-align: center; width: 100%;">
         <span style="font-size: 0.8rem; color: #8b949e;">Ambiente de Testes / Sandbox:</span><br/>
@@ -121,6 +122,7 @@
           ⚡ Simular Confirmação Instantânea de Pagamento (Mock)
         </button>
       </div>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -144,7 +146,7 @@ async function iniciarCheckoutPix() {
     const res = await fetch("/api/v1/checkout/pix", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan_tier: "pro", gateway: "mock" })
+      body: JSON.stringify({ plan_tier: "pro", gateway: {{ '"mock"' if is_debug else '"asaas"' }} })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Erro ao gerar PIX");

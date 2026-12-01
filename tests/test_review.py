@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.deps import get_db, get_settings
+from app.api.deps import get_current_user, get_db, get_optional_user, get_settings
 from app.api.main import app
 from app.config import settings
 from app.core.evidence import align_extraction, normalize_extraction, parse_summary_text
@@ -132,7 +132,22 @@ def api_client(session_factory):  # type: ignore[no-untyped-def]
         finally:
             db.close()
 
+    from app.db.models import User
+
+    def _fake_user() -> User:
+        return User(
+            id=1,
+            email="test_review@mvl.com",
+            password_hash="x",
+            salt="y",
+            plan_tier="pro",
+            created_at="2026-01-01T00:00:00Z",
+            updated_at="2026-01-01T00:00:00Z",
+        )
+
     app.dependency_overrides[get_db] = _override
+    app.dependency_overrides[get_current_user] = _fake_user
+    app.dependency_overrides[get_optional_user] = _fake_user
     yield
     app.dependency_overrides.clear()
 

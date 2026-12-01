@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+from typing import Any
 from urllib.parse import quote
 
 import structlog
@@ -27,6 +28,8 @@ from app.core.security import (
     create_user_session,
     delete_session,
     hash_password,
+    is_secure_cookie,
+    login_rate_limiter,
     now_iso,
     verify_password,
 )
@@ -546,6 +549,7 @@ def _match_detail_context(
     settings: Settings,
     match_id: str,
     *,
+    user: User | None = None,
     extraction: object | None = None,
     message: str | None = None,
     error: str | None = None,
@@ -624,6 +628,7 @@ def _match_detail_context(
         "suggested_b": suggested_b,
         "message": message,
         "error": error,
+        "current_user": user,
     }
 
 
@@ -633,9 +638,17 @@ def match_detail(
     request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
-    context = _match_detail_context(db, settings, match_id)
+    context = _match_detail_context(db, settings, match_id, user=user)
     return templates.TemplateResponse(request, "match_detail.html", context)
+
+
+def _require_login_redirect() -> RedirectResponse:
+    return RedirectResponse(
+        url="/login?erro=Fa%C3%A7a+login+para+realizar+esta+a%C3%A7%C3%A3o.",
+        status_code=303,
+    )
 
 
 @router.post("/partidas/{match_id}/revisao/confirmar")
@@ -643,7 +656,10 @@ def match_review_confirm(
     match_id: str,
     note: str = Form(""),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404, detail=f"Partida {match_id!r} não encontrada")
@@ -657,7 +673,10 @@ def match_review_ignore(
     match_id: str,
     note: str = Form(""),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404, detail=f"Partida {match_id!r} não encontrada")
@@ -670,7 +689,10 @@ def match_review_ignore(
 def match_review_restore(
     match_id: str,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404, detail=f"Partida {match_id!r} não encontrada")
@@ -687,7 +709,10 @@ def match_review_correct(
     club_b_goals: int = Form(...),
     note: str = Form(""),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404, detail=f"Partida {match_id!r} não encontrada")
@@ -716,7 +741,10 @@ async def match_evidence_upload(
     note: str = Form(""),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-) -> HTMLResponse:
+    user: User | None = Depends(get_optional_user),
+) -> Any:
+    if not user:
+        return _require_login_redirect()
     match = db.get(Match, match_id)
     if match is None:
         raise HTTPException(status_code=404, detail=f"Partida {match_id!r} não encontrada")
@@ -731,7 +759,7 @@ async def match_evidence_upload(
             settings,
         )
     except EvidenceError as exc:
-        context = _match_detail_context(db, settings, match_id, error=str(exc))
+        context = _match_detail_context(db, settings, match_id, user=user, error=str(exc))
         return templates.TemplateResponse(
             request, "match_detail.html", context, status_code=400
         )
@@ -788,6 +816,7 @@ async def match_evidence_upload(
         db,
         settings,
         match_id,
+        user=user,
         extraction=extraction,
         message=message,
     )
@@ -818,6 +847,7 @@ def review_page(
     msg: str | None = None,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     matches = review_queue(db)
     names = _club_name_map(
@@ -851,12 +881,18 @@ def review_page(
                 1 for m in matches if m.review_status == "needs_review"
             ),
             "ignored": sum(1 for m in matches if m.review_status == "ignored"),
+            "current_user": user,
         },
     )
 
 
 @router.post("/revisao/reanalisar")
-def review_rescan(db: Session = Depends(get_db)) -> RedirectResponse:
+def review_rescan(
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     summary = scan_matches(db)
     db.commit()
     message = (
@@ -872,6 +908,7 @@ def championships_list(
     request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     rows = db.query(Championship).order_by(Championship.created_at.desc()).all()
     items = []
@@ -890,6 +927,7 @@ def championships_list(
             "club_name": settings.CLUB_NAME,
             "format_labels": FORMAT_LABELS,
             "status_labels": STATUS_LABELS,
+            "current_user": user,
         },
     )
 
@@ -906,7 +944,10 @@ def championship_create(
     external_url: str = Form(""),
     extra_json: str = Form("", alias="extra"),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     clean_name = name.strip()
     if not clean_name:
         return RedirectResponse(url="/campeonatos?erro=Nome+obrigat%C3%B3rio", status_code=303)
@@ -948,6 +989,7 @@ def championship_detail(
     erro: str | None = None,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     championship = db.get(Championship, championship_id)
     if championship is None:
@@ -979,6 +1021,7 @@ def championship_detail(
             "status_labels": STATUS_LABELS,
             "leg_labels": LEG_LABELS,
             "erro": erro,
+            "current_user": user,
         },
     )
 
@@ -996,7 +1039,10 @@ def championship_update(
     external_url: str = Form(""),
     extra_json: str = Form("", alias="extra"),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     championship = db.get(Championship, championship_id)
     if championship is None:
         raise HTTPException(status_code=404, detail=f"Campeonato {championship_id} não encontrado")
@@ -1044,7 +1090,10 @@ def championship_update(
 def championship_archive(
     championship_id: int,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     championship = db.get(Championship, championship_id)
     if championship is None:
         raise HTTPException(status_code=404, detail=f"Campeonato {championship_id} não encontrado")
@@ -1058,7 +1107,10 @@ def championship_archive(
 def championship_delete(
     championship_id: int,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     championship = db.get(Championship, championship_id)
     if championship is None:
         raise HTTPException(status_code=404, detail=f"Campeonato {championship_id} não encontrado")
@@ -1094,7 +1146,10 @@ def classify_match_form(
     tags: str = Form(""),
     notes: str = Form(""),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     if db.get(Match, match_id) is None:
         raise HTTPException(status_code=404, detail=f"Partida {match_id!r} não encontrada")
     if db.get(Championship, championship_id) is None:
@@ -1119,7 +1174,10 @@ def classify_match_form(
 def unclassify_match_form(
     match_id: str,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     classification = db.get(MatchClassification, match_id)
     if classification is not None:
         db.delete(classification)
@@ -1141,7 +1199,10 @@ def bulk_classify_form(
     notes: str = Form(""),
     next_url: str = Form("/partidas"),
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     target = next_url if next_url.startswith("/") and not next_url.startswith("//") else "/partidas"
     if db.get(Championship, championship_id) is None:
         raise HTTPException(status_code=404, detail=f"Campeonato {championship_id} não encontrado")
@@ -1172,6 +1233,7 @@ def players_list(
     ordem: str = "power",
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     club_id = settings.CLUB_ID
     filters = MatchFilters.from_query(request.query_params)
@@ -1242,6 +1304,7 @@ def players_list(
             "min_jogos": min_jogos,
             "ordem": ordem,
             "opponents": _opponent_options(db, club_id),
+            "current_user": user,
             **_filters_context(filters),
         },
     )
@@ -1254,6 +1317,7 @@ def analysis_page(
     min_min: int = 0,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     club_id = settings.CLUB_ID
     filters = MatchFilters.from_query(request.query_params)
@@ -1286,6 +1350,7 @@ def analysis_page(
             "ordem": ordem,
             "opponents": _opponent_options(db, club_id),
             "total_matches": len(rows),
+            "current_user": user,
             **_filters_context(filters),
         },
     )
@@ -1297,6 +1362,7 @@ def h2h_page(
     adversario: str | None = None,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     club_id = settings.CLUB_ID
     filters = MatchFilters.from_query(request.query_params)
@@ -1315,6 +1381,7 @@ def h2h_page(
             _overall_for(db, club_id, settings.PLATFORM), _club_name_map(db, {club_id})
         ),
         "me": _club_name_map(db, {club_id}).get(club_id, settings.CLUB_NAME),
+        "current_user": user,
         **_filters_context(filters),
     }
     if selected:
@@ -1340,8 +1407,11 @@ def h2h_refresh(
     opponent_id: str,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
     """Fetch and store the opponent's EA season snapshot on demand."""
+    if not user:
+        return _require_login_redirect()
     from app.worker.ingestor import sync_club_profile
     from app.worker.scheduler import _make_ea_client
 
@@ -1371,7 +1441,10 @@ def link_member_form(
     player_key: str = Form(...),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> RedirectResponse:
+    if not user:
+        return _require_login_redirect()
     if db.get(Player, player_key) is None:
         return RedirectResponse(
             url="/jogadores?erro=Jogador+inv%C3%A1lido", status_code=303
@@ -1401,6 +1474,7 @@ def player_detail(
     request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     club_id = settings.CLUB_ID
     filters = MatchFilters.from_query(request.query_params)
@@ -1527,6 +1601,7 @@ def player_detail(
             ),
             "club_name": settings.CLUB_NAME,
             "club_id": club_id,
+            "current_user": user,
             **_filters_context(filters),
         },
     )
@@ -1537,6 +1612,7 @@ def telemetry(
     request: Request,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: User | None = Depends(get_optional_user),
 ) -> HTMLResponse:
     club_id = settings.CLUB_ID
     filters = MatchFilters.from_query(request.query_params)
@@ -1582,6 +1658,7 @@ def telemetry(
             "team_totals": team_totals,
             "match_count": len(rows),
             "opponents": _opponent_options(db, club_id),
+            "current_user": user,
             **_filters_context(filters),
         },
     )
@@ -1714,7 +1791,14 @@ def register_form(
         redirect_url = "/meus-clubes?onboarding=1&msg=Conta+criada+com+sucesso!+Encontre+seu+time+pelo+nome+abaixo."
 
     response = RedirectResponse(url=redirect_url, status_code=303)
-    response.set_cookie(key="fc27_session", value=token, httponly=True, max_age=30 * 86400, samesite="lax")
+    response.set_cookie(
+        key="fc27_session",
+        value=token,
+        httponly=True,
+        secure=is_secure_cookie(request, settings.COOKIE_SECURE),
+        max_age=30 * 86400,
+        samesite="lax",
+    )
     return response
 
 
@@ -1740,7 +1824,21 @@ def login_form(
     password: str = Form(...),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-) -> HTMLResponse:
+) -> Any:
+    client_ip = request.client.host if request.client else "unknown"
+    if not login_rate_limiter.allow(f"web_login:{client_ip}"):
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {
+                "club_name": settings.CLUB_NAME,
+                "current_user": None,
+                "user_plan": "anonymous",
+                "erro": "Muitas tentativas de login. Aguarde um minuto e tente novamente.",
+            },
+            status_code=429,
+        )
+
     email_clean = email.strip().lower()
     user = db.query(User).filter(User.email == email_clean).first()
     if not user or not verify_password(password, user.salt, user.password_hash):
@@ -1758,11 +1856,18 @@ def login_form(
 
     token = create_user_session(db, user.id)
     response = RedirectResponse(url="/?msg=Bem-vindo+de+volta!", status_code=303)
-    response.set_cookie(key="fc27_session", value=token, httponly=True, max_age=30 * 86400, samesite="lax")
+    response.set_cookie(
+        key="fc27_session",
+        value=token,
+        httponly=True,
+        secure=is_secure_cookie(request, settings.COOKIE_SECURE),
+        max_age=30 * 86400,
+        samesite="lax",
+    )
     return response
 
 
-@router.get("/logout")
+@router.post("/logout")
 def logout_action(
     request: Request,
     db: Session = Depends(get_db),
@@ -1802,6 +1907,7 @@ def plans_page(
             "user_plan": user.plan_tier if user else "anonymous",
             "pro_price": "39,90",
             "active_order": active_order,
+            "is_debug": settings.DEBUG,
         },
     )
 
@@ -1910,7 +2016,24 @@ def sync_club_now(
     user: User | None = Depends(get_optional_user),
 ) -> Any:
     """Dispara uma sincronização sob demanda do clube diretamente na EA Sports."""
+    if not user:
+        return _require_login_redirect()
     cid = club_id.strip()
+    is_tracked = (
+        db.query(TrackedClub)
+        .filter(
+            TrackedClub.user_id == user.id,
+            TrackedClub.club_id == cid,
+            TrackedClub.is_active == 1,
+        )
+        .first()
+        is not None
+    )
+    if cid != settings.CLUB_ID and not is_tracked:
+        return RedirectResponse(
+            url="/meus-clubes?erro=Clube+n%C3%A3o+vinculado+%C3%A0+sua+conta.",
+            status_code=303,
+        )
     from app.worker.ingestor import ingest
     from app.worker.scheduler import _make_ea_client
 
@@ -1930,7 +2053,12 @@ def sync_club_now(
         log.error("sync_on_demand_error", club_id=cid, error=str(exc))
         msg = f"Não foi possível sincronizar no momento: {str(exc)}"
 
-    target_url = redirect_to or f"/dashboard?club_id={cid}"
+    safe_redirect = (
+        redirect_to
+        if redirect_to and redirect_to.startswith("/") and not redirect_to.startswith("//")
+        else None
+    )
+    target_url = safe_redirect or f"/dashboard?club_id={cid}"
     sep = "&" if "?" in target_url else "?"
     return RedirectResponse(
         url=f"{target_url}{sep}msg={quote(msg)}",

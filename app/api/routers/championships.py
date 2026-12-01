@@ -5,7 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_settings
+from app.api.deps import get_current_user, get_db, get_settings
+from app.db.models import User
 from app.api.schemas.championship import (
     BulkClassificationCreate,
     BulkClassificationResult,
@@ -137,6 +138,7 @@ def create_championship(
     payload: ChampionshipCreate,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     now = now_iso()
     championship = Championship(
@@ -174,6 +176,7 @@ def update_championship(
     payload: ChampionshipUpdate,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    _user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     championship = _get_championship(db, championship_id)
     data = payload.model_dump(exclude_unset=True)
@@ -201,6 +204,7 @@ def update_championship(
 def delete_championship(
     championship_id: int,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> Response:
     championship = _get_championship(db, championship_id)
     classified = (
@@ -267,6 +271,7 @@ def classify_match(
     match_id: str,
     payload: ClassificationCreate,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> ClassificationOut:
     _apply_classification(db, match_id, payload)
     db.commit()
@@ -279,6 +284,7 @@ def classify_match(
 def unclassify_match(
     match_id: str,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> Response:
     classification = db.get(MatchClassification, match_id)
     if classification is not None:
@@ -293,6 +299,7 @@ def unclassify_match(
 def bulk_classify(
     payload: BulkClassificationCreate,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ) -> BulkClassificationResult:
     _get_championship(db, payload.championship_id)
 

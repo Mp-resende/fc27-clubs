@@ -4,6 +4,7 @@ services:
     env: python
     buildCommand: pip install .
     startCommand: python __main__.py both
+    healthCheckPath: /health
     plan: starter
     disk:
       name: fc27-data

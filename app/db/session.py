@@ -1,12 +1,3 @@
-import pathlib
-from collections.abc import Generator
-
-from sqlalchemy import create_engine, event, text
-from sqlalchemy.engine import Connection
-from sqlalchemy.orm import Session, sessionmaker
-
-from app.config import settings
-
 import os
 import pathlib
 from collections.abc import Generator

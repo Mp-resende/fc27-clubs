@@ -7,9 +7,10 @@ endpoints make it portable (CSV) and let an operator force a backup.
 from __future__ import annotations
 
 import csv
+import hmac
 import io
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -170,8 +171,17 @@ def export_players_csv(
 
 
 @router.post("/maintenance/backup")
-def force_backup() -> dict[str, object]:
-    """Create an on-demand database snapshot."""
+def force_backup(
+    x_admin_key: str = Header("", alias="X-Admin-Key"),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
+    """Create an on-demand database snapshot (requires admin API key)."""
+    expected = settings.ADMIN_API_KEY.strip()
+    if not expected or not hmac.compare_digest(x_admin_key, expected):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a administradores.",
+        )
     path = create_backup()
     if path is None:
         raise HTTPException(status_code=500, detail="Backup failed")

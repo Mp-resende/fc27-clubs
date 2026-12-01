@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     CIRCUIT_BREAKER_BACKOFF_SECONDS: int = 1800
     LOG_LEVEL: str = "INFO"
     PARSER_VERSION: str = "parser-3.0"
+    DEBUG: bool = False
+
+    # Segurança / administração e webhooks
+    ADMIN_API_KEY: str = ""
+    PAYMENT_WEBHOOK_SECRET: str = ""
+    COOKIE_SECURE: bool | None = None
+    CORS_ORIGINS: str = "http://127.0.0.1,http://127.0.0.1:8000"
 
     # Revisão de resultados / evidências (print da partida)
     EVIDENCE_DIR: str = "data/evidence"
