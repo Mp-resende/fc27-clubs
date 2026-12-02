@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -40,6 +41,20 @@ class Settings(BaseSettings):
     VISION_API_KEY: str = ""
     VISION_MODEL: str = "gpt-4o-mini"
     VISION_TIMEOUT_SECONDS: float = 30.0
+
+    @field_validator("COOKIE_SECURE", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, v: object) -> object:
+        if v == "":
+            return None
+        return v
+
+    @field_validator("DEBUG", mode="before")
+    @classmethod
+    def _empty_str_to_false(cls, v: object) -> object:
+        if v == "":
+            return False
+        return v
 
 
 settings = Settings()
