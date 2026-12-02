@@ -12,9 +12,11 @@ from app.config import settings
 raw_db_url = os.environ.get("DATABASE_URL") or settings.DATABASE_URL
 
 if raw_db_url:
-    # Modern SQLAlchemy requires postgresql:// instead of legacy postgres://
+    # SQLAlchemy 2.1+ defaults postgresql:// to psycopg (v3); force psycopg2 when using psycopg2-binary
     if raw_db_url.startswith("postgres://"):
-        raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
+        raw_db_url = raw_db_url.replace("postgres://", "postgresql+psycopg2://", 1)
+    elif raw_db_url.startswith("postgresql://"):
+        raw_db_url = raw_db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
     
     engine = create_engine(
         raw_db_url,
