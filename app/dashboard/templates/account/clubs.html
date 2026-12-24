@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}Meus times — Upzin Scouts{% endblock %}
+{% block content %}
+<h1 class="h1">Meus times</h1>
+<ul class="space-y-2">{% for c in clubs %}<li class="card flex flex-wrap items-center gap-2"><span class="mr-auto min-w-0 truncate font-bold">{{ c.club_name or c.club_id }}</span>
+  <form method="post" action="/clube-ativo"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><input type="hidden" name="tracked_id" value="{{ c.id }}"><button class="btn btn-ghost">Abrir</button></form>
+  <form method="post" action="/meus-clubes/remover/{{ c.id }}" data-confirm="Parar de acompanhar este time?"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><button class="btn btn-danger">Remover</button></form></li>{% endfor %}</ul>
+<form method="get" class="card grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end"><h2 class="h2 sm:col-span-3">{{ 'Adicionar outro time' if clubs else 'Qual é o seu time?' }}</h2>
+  <label class="label">Nome do clube<input class="input" name="q" value="{{ q }}" minlength="2" maxlength="60" required></label>
+  <label class="label">Plataforma<select class="input" name="platform">{% for k, v in PLATFORMS.items() %}<option value="{{ k }}" {% if platform == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <button class="btn btn-primary">Buscar</button></form>
+{% if problem == 'ea' %}<p class="alert">A EA não respondeu agora. Tente de novo em alguns minutos.</p>{% elif problem == 'nada' %}<p class="alert">Nenhum clube encontrado. Confira o nome e a plataforma.</p>{% endif %}
+{% if results %}<ul class="space-y-2">{% for c in results[:20] %}<li><a class="card block" href="/clube/{{ c.platform }}/{{ c.club_id }}"><span class="block truncate font-bold">{{ c.name }}</span><span class="muted">{% if c.division %}Divisão {{ c.division }} · {% endif %}{{ c.games }} jogos</span></a></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

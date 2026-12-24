@@ -1,0 +1,10 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import stat, radar as chart %}
+{% block title %}{{ player.playername }} — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1 break-words">{{ player.playername }}</h1>
+<div class="grid grid-cols-4 gap-2">{{ stat('Jogos', player.matches) }}{{ stat('Gols', player.goals) }}{{ stat('Assist.', player.assists) }}{{ stat('Nota', player.avg_rating) }}</div>
+<section class="card"><h2 class="h2">Radar</h2>{{ chart([points], radar.axes) }}
+  <ul class="divide-y divide-white/10">{% for a in radar.axes %}<li class="py-2 flex justify-between gap-3"><span><strong>{{ a.name }}</strong><br><span class="muted">{{ a.hint if a.value is not none else 'Sem dado suficiente: ' ~ a.hint }}</span></span><span class="text-xl font-extrabold">{{ a.value if a.value is not none else '—' }}</span></li>{% endfor %}</ul></section>
+<section class="card"><h2 class="h2">Últimos jogos</h2><ul class="divide-y divide-white/10">{% for m, s in history %}<li class="py-2"><a class="flex justify-between gap-2" href="/partidas/{{ m.id }}"><span class="truncate"><span class="badge badge-{{ m.letter }}">{{ m.letter }}</span> {{ m.opponent }}</span><span class="muted whitespace-nowrap">nota {{ s.rating or '—' }} · {{ s.goals }}g {{ s.assists }}a</span></a></li>{% endfor %}</ul></section>
+<p><a class="btn btn-ghost" href="/comparar?a={{ player.player_key }}">Comparar com outro jogador</a></p>
+{% endblock %}

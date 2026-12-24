@@ -76,114 +76,26 @@ A análise do time (métricas derivadas, H2H, sessões, telemetria) está docume
 > chama-se `app`; **não existe** o módulo `fc27_clubs`. Por isso `python -m fc27_clubs ...`
 > falha com `No module named fc27_clubs`. Use `python __main__.py ...` (ou `python . both`).
 
-## Dashboard
+## O que tem
 
-Acesse [http://127.0.0.1:8000](http://127.0.0.1:8000) no navegador após iniciar o servidor.
+Cada conta acompanha até 5 clubes e só enxerga os próprios ajustes. Sem conta, há busca por nome,
+prévia real do clube e uma demonstração. Telas: painel, partidas, jogadores (radar), time da semana,
+duplas, comparação, dossiê do adversário, análise, campeonatos, imagens, link público e overlay de OBS.
 
-| Página | URL |
-|---|---|
-| Visão geral | `/` |
-| Lista de partidas | `/partidas` |
-| Súmula de partida | `/partidas/{match_id}` |
-| Revisão de resultados | `/revisao` |
-| Campeonatos privados | `/campeonatos` |
-| Campanha do campeonato | `/campeonatos/{id}` |
-| Elenco / ranking | `/jogadores` |
-| Perfil do jogador | `/jogadores/{player_key}` |
-| Telemetria | `/telemetria` |
-| Status do sistema | `/status` |
+## API (bot do Telegram)
 
-## Revisão de resultados
+Gere a chave em *Minha conta* e envie `Authorization: Bearer upz_...`.
 
-O endpoint de amistosos da EA não é confiável em dois casos:
-
-1. **Partida abandonada pelos dois clubes** — os times iniciam e saem para
-   jogar outra; a EA lista a partida com duração mínima e sem estatísticas.
-   O resultado é **ignorado** automaticamente.
-2. **Desistência em fase de grupos** — a EA grava o placar padrão `3x0`/`0x3`
-   mesmo que o jogo estivesse empatado. A partida vai para revisão.
-
-Cada partida tem um `review_status`:
-
-| Status | Significado |
-|---|---|
-| `valid` | Resultado da EA aceito e contabilizado |
-| `needs_review` | Suspeito; fica **fora** das estatísticas até confirmação |
-| `ignored` | Resultado descartado (amistoso abandonado ou decisão manual) |
-| `corrected` | Placar substituído pelo resultado real (manual ou print) |
-
-O placar original da EA é preservado em `ea_club_a_goals`/`ea_club_b_goals`
-para auditoria. Um novo ingest nunca sobrescreve partidas `ignored` ou
-`corrected`.
-
-A página `/revisao` lista a fila e permite confirmar, ignorar ou corrigir o
-placar. Na súmula (`/partidas/{match_id}`) também é possível enviar um **print
-do resumo da partida**: o sistema tenta extrair o placar via API multimodal
-(`VISION_*`), depois via OCR local (`pytesseract`) e, se nada for reconhecido,
-o placar pode ser digitado manualmente. Nada é aplicado sem confirmação, exceto
-quando o upload é feito com `apply=true`.
-
-Para habilitar OCR local:
-
-```bash
-pip install -e ".[dev,ocr]"
+```
+GET /api/v1/search/suggest?q=nome&type=players
+GET /api/v1/players/{id}/profile
+GET /api/v1/players/compare?vs=id1,id2
+GET /api/v1/analytics/totw
+GET /api/v1/clubs/{club_id|active}/lineups
+GET /health
 ```
 
-Para usar a extração por visão, configure `VISION_API_KEY` (e opcionalmente
-`VISION_API_URL`/`VISION_MODEL`) no `.env`.
-
-## API REST
-
-Documentação interativa disponível em [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
-
-Exemplos rápidos:
-
-```bash
-# Saúde
-curl http://127.0.0.1:8000/health
-
-# Ficha do clube
-curl http://127.0.0.1:8000/api/v1/clubs/682077
-
-# Últimas partidas
-curl http://127.0.0.1:8000/api/v1/clubs/682077/matches
-
-# Súmula completa
-curl http://127.0.0.1:8000/api/v1/matches/{match_id}
-
-# Elenco com estatísticas
-curl http://127.0.0.1:8000/api/v1/clubs/682077/players
-
-# Forçar ingestão imediata
-curl -X POST http://127.0.0.1:8000/api/v1/clubs/682077/sync
-
-# Histórico de ingestões
-curl http://127.0.0.1:8000/api/v1/ingest/runs
-
-# Campeonatos privados
-curl http://127.0.0.1:8000/api/v1/championships
-
-# Classificar uma partida em um campeonato
-curl -X POST http://127.0.0.1:8000/api/v1/matches/{match_id}/classification \
-  -H "Content-Type: application/json" \
-  -d '{"championship_id":1,"stage":"Fase de grupos","round":"1"}'
-
-# Fila de revisão / reanálise automática
-curl http://127.0.0.1:8000/api/v1/review/queue
-curl -X POST http://127.0.0.1:8000/api/v1/review/scan
-
-# Corrigir, ignorar, confirmar ou restaurar um resultado
-curl -X POST http://127.0.0.1:8000/api/v1/matches/{match_id}/review/correct \
-  -H "Content-Type: application/json" \
-  -d '{"club_a_goals":1,"club_b_goals":1,"note":"Empate real"}'
-curl -X POST http://127.0.0.1:8000/api/v1/matches/{match_id}/review/ignore
-curl -X POST http://127.0.0.1:8000/api/v1/matches/{match_id}/review/confirm
-curl -X POST http://127.0.0.1:8000/api/v1/matches/{match_id}/review/restore
-
-# Enviar print do resumo da partida para extração do placar
-curl -X POST http://127.0.0.1:8000/api/v1/matches/{match_id}/review/evidence \
-  -F "file=@sumula.png" -F "apply=false"
-```
+Publicação, backup, restauração e rollback: [docs/OPERACAO.md](docs/OPERACAO.md).
 
 ## Testes
 
@@ -193,13 +105,12 @@ pytest -v
 
 ## Migrations (Alembic)
 
-```bash
-# Aplicar schema inicial
-alembic upgrade head
+Rodam sozinhas na inicialização (`alembic upgrade head`). Ao mudar `app/db/models.py`, crie uma
+revisão nova em `migrations/versions/` (a 0007 usa a cópia congelada `migrations/snapshot_0007.py`).
 
-# Gerar nova migration após alterar models
-alembic revision --autogenerate -m "descricao"
-```
+## Estilos
+
+Depois de mexer em classes nos templates: `sh scripts/build_css.sh` (precisa de Node).
 
 ## Aviso sobre os Termos de Serviço da EA
 

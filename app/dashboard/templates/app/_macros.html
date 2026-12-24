@@ -1,0 +1,24 @@
+{% macro csrf(request) %}<input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">{% endmacro %}
+{% macro stat(label, value) %}<div class="card text-center"><div class="text-2xl font-extrabold">{{ value if value is not none else '—' }}</div><div class="muted">{{ label }}</div></div>{% endmacro %}
+{% macro match_list(matches, empty='Nenhuma partida ainda.') %}
+  {% if not matches %}<p class="card muted">{{ empty }}</p>{% else %}
+  <ul class="space-y-2">
+    {% for m in matches %}
+    <li><a href="/partidas/{{ m.id }}" class="card flex items-center gap-3 hover:border-brand-cyan {% if m.ignored %}opacity-60{% endif %}">
+      <span class="badge badge-{{ m.letter }}">{{ m.letter }}</span>
+      <span class="min-w-0 flex-1"><span class="block truncate font-semibold">{{ m.opponent }}</span>
+        <span class="muted">{{ m.played_at|when }} · {{ m.type }}{% if m.status in ('ignored','needs_review','corrected') %} · {{ m.status_label }}{% endif %}{% if m.video %} · vídeo{% endif %}</span></span>
+      <span class="text-xl font-extrabold tabular-nums">{{ m.goals_for }}–{{ m.goals_against }}</span>
+    </a></li>
+    {% endfor %}
+  </ul>{% endif %}
+{% endmacro %}
+{% macro radar(points_list, axes) %}
+<svg viewBox="-150 -120 300 240" class="w-full max-w-sm mx-auto" role="img" aria-label="Radar de {{ axes|length }} eixos">
+  {% set dirs = [(0,-1),(0.866,-0.5),(0.866,0.5),(0,1),(-0.866,0.5),(-0.866,-0.5)] %}
+  {% for f in (0.33, 0.66, 1) %}<polygon fill="none" stroke="#ffffff22" points="{% for x,y in dirs %}{{ (x*90*f)|round(1) }},{{ (y*90*f)|round(1) }} {% endfor %}"/>{% endfor %}
+  {% for x,y in dirs %}<line x1="0" y1="0" x2="{{ x*90 }}" y2="{{ y*90 }}" stroke="#ffffff1a"/>{% endfor %}
+  {% for points in points_list %}{% set color = loop.cycle('#00F59B', '#38BDF8') %}<polygon fill="{{ color }}33" stroke="{{ color }}" stroke-width="2" points="{% for x,y in points %}{{ x }},{{ y }} {% endfor %}"/>{% endfor %}
+  {% for x,y in dirs %}<text x="{{ x*100 }}" y="{{ y*104 + 4 }}" fill="#94A3B8" font-size="10" text-anchor="{{ 'middle' if x == 0 else ('start' if x > 0 else 'end') }}">{{ axes[loop.index0].name }}</text>{% endfor %}
+</svg>
+{% endmacro %}

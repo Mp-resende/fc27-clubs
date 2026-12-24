@@ -1,0 +1,15 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import radar as chart %}
+{% block title %}Comparar — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Comparar jogadores</h1>
+{% if players|length < 2 %}<p class="card muted">Faltam {{ 2 - players|length }} jogador(es) com partidas para comparar.</p>{% else %}
+<form method="get" class="card grid gap-2 sm:grid-cols-3 sm:items-end">
+  {% for field, value, label in [('a', a, 'Jogador 1'), ('b', b, 'Jogador 2')] %}<label class="label">{{ label }}<select class="input" name="{{ field }}" required><option value="">Escolha</option>{% for p in players %}<option value="{{ p.player_key }}" {% if value == p.player_key %}selected{% endif %}>{{ p.playername }}</option>{% endfor %}</select></label>{% endfor %}
+  <button class="btn btn-primary">Comparar</button></form>
+{% if pair|length == 2 %}
+<section class="card">{{ chart(points, radars[0].axes) }}
+<table class="table"><thead><tr><th></th><th class="text-brand-mint break-all">{{ pair[0].playername }}</th><th class="text-brand-cyan break-all">{{ pair[1].playername }}</th></tr></thead><tbody>
+  {% for label, key in [('Jogos','matches'),('Nota média','avg_rating'),('Gols','goals'),('Assistências','assists'),('Desarmes','tackles_made')] %}<tr><th>{{ label }}</th><td>{{ pair[0].get(key, '—') }}</td><td>{{ pair[1].get(key, '—') }}</td></tr>{% endfor %}
+  {% for a1 in radars[0].axes %}<tr><th>{{ a1.name }}</th><td>{{ a1.value if a1.value is not none else '—' }}</td><td>{{ radars[1].axes[loop.index0].value if radars[1].axes[loop.index0].value is not none else '—' }}</td></tr>{% endfor %}
+</tbody></table></section>{% endif %}{% endif %}
+{% endblock %}

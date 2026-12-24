@@ -1,0 +1,27 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import stat, match_list, csrf %}
+{% block title %}{{ scope.name }} — Upzin Scouts{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <div><h1 class="h1">{{ scope.name }}</h1>
+    <p class="muted">{% if sync.last_success_at %}Atualizado em {{ sync.last_success_at|when }}{% else %}Aguardando a primeira coleta{% endif %}{% if sync.last_error %} · a EA falhou na última tentativa, mostrando os dados salvos{% endif %}</p></div>
+  {% if not scope.demo %}<form method="post" action="/sincronizar">{{ csrf(request) }}<button class="btn btn-ghost">Atualizar agora</button></form>{% endif %}
+</div>
+{% if not local.played %}
+  <div class="card space-y-2"><h2 class="h2">Ainda não há jogos registrados</h2>
+    <p class="muted">A EA só mostra as partidas mais recentes. Joguem uma partida e ela aparece aqui em até 30 minutos.</p></div>
+{% endif %}
+<div class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+  {{ stat('Jogos', local.played) }}{{ stat('Vitórias', local.wins) }}{{ stat('Empates', local.draws) }}{{ stat('Derrotas', local.losses) }}{{ stat('Gols pró', local.goals_for) }}{{ stat('Gols contra', local.goals_against) }}
+</div>
+{% if pending %}<p class="notice"><a class="link" href="/partidas?filtro=revisar">{{ pending }} partida(s) para conferir</a>: possível W.O. ou abandono.</p>{% endif %}
+{% if official %}
+<section class="card"><h2 class="h2">Temporada na EA</h2>
+  <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4 mt-2">
+    {% for label, key in [('Jogos','games_played'),('Vitórias','wins'),('Aproveitamento %','win_rate'),('Skill rating','skill_rating')] %}
+    <div><dt class="muted">{{ label }}</dt><dd class="font-bold">{{ official.get(key) if official.get(key) is not none else '—' }}</dd></div>{% endfor %}
+  </dl></section>
+{% endif %}
+<section class="space-y-2"><h2 class="h2">Últimos jogos</h2>{{ match_list(recent) }}</section>
+{% if top %}<section class="card"><h2 class="h2">Destaques</h2>
+  <ol class="mt-2 divide-y divide-white/10">{% for p in top %}<li class="py-2 flex justify-between gap-2"><a class="link truncate" href="/jogadores/{{ p.player_key }}">{{ p.playername }}</a><span class="muted whitespace-nowrap">{{ p.matches }} j · {{ p.goals }} g · {{ p.assists }} a · nota {{ p.avg_rating or '—' }}</span></li>{% endfor %}</ol></section>{% endif %}
+{% endblock %}

@@ -463,63 +463,31 @@ class MatchFilters:
         return parts
 
 
-def filtered_matches(
-    db: Session, club_id: str, filters: MatchFilters
+def filtered_after(
+    rows: list[tuple[ClubMatch, Match]], club_id: str, filters: MatchFilters
 ) -> list[tuple[ClubMatch, Match]]:
-    """Counted matches for a club, newest first, with every filter applied."""
-    query = (
-        db.query(ClubMatch, Match)
-        .join(Match, Match.match_id == ClubMatch.match_id)
-        .filter(
-            ClubMatch.club_id == club_id,
-            ClubMatch.is_ignored == 0,
-            Match.review_status.in_(COUNTED_STATUSES),
-        )
+    """Aplica os filtros em memória, já sobre o resultado efetivo de cada time."""
+    cutoff = (
+        (_now() - timedelta(days=filters.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if filters.days
+        else None
     )
-    if filters.match_type:
-        query = query.filter(
-            Match.match_type_code.in_(MATCH_TYPE_FILTERS[filters.match_type])
+
+    def keep(cm: ClubMatch, m: Match) -> bool:
+        diff = abs((cm.goals_for or 0) - (cm.goals_against or 0))
+        return not (
+            (filters.match_type and m.match_type_code not in MATCH_TYPE_FILTERS[filters.match_type])
+            or (cutoff and m.played_at < cutoff)
+            or (filters.opponent and filters.opponent not in (m.club_a_id, m.club_b_id))
+            or (filters.result == "win" and not cm.is_win)
+            or (filters.result == "draw" and not cm.is_draw)
+            or (filters.result == "loss" and not cm.is_loss)
+            or (filters.margin == "3+" and diff < 3)
+            or (filters.margin in ("1", "2") and diff != int(filters.margin))
         )
-    if filters.days:
-        cutoff = (_now() - timedelta(days=filters.days)).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
-        query = query.filter(Match.played_at >= cutoff)
-    if filters.opponent:
-        query = query.filter(
-            or_(
-                Match.club_a_id == filters.opponent,
-                Match.club_b_id == filters.opponent,
-            )
-        )
-    if filters.result == "win":
-        query = query.filter(ClubMatch.is_win == 1)
-    elif filters.result == "draw":
-        query = query.filter(ClubMatch.is_draw == 1)
-    elif filters.result == "loss":
-        query = query.filter(ClubMatch.is_loss == 1)
 
-    rows = query.order_by(Match.played_at.desc()).all()
-
-    if filters.margin:
-        target = 3 if filters.margin == "3+" else int(filters.margin)
-        rows = [
-            (club_match, match)
-            for club_match, match in rows
-            if (
-                abs((club_match.goals_for or 0) - (club_match.goals_against or 0)) >= 3
-                if filters.margin == "3+"
-                else abs(
-                    (club_match.goals_for or 0) - (club_match.goals_against or 0)
-                )
-                == target
-            )
-        ]
-
-    if filters.last_n:
-        rows = rows[: filters.last_n]
-
-    return rows
+    kept = [(cm, m) for cm, m in rows if keep(cm, m)]
+    return kept[: filters.last_n] if filters.last_n else kept
 
 
 def opponent_id(match: Match, club_id: str) -> str:

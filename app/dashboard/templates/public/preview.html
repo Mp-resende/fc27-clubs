@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+{% block title %}{{ club.name or 'Clube' }} — Upzin Scouts{% endblock %}
+{% block content %}
+{% if problem == 'ea' %}<p class="alert">A EA não respondeu agora. <a class="link" href="">Tentar de novo</a></p>
+{% elif problem == 'nada' %}<p class="alert">Não encontramos este clube. <a class="link" href="/scouts">Buscar pelo nome</a></p>
+{% else %}
+<section class="card flex items-center gap-3">{% if club.crest_url %}<img src="{{ club.crest_url }}" alt="" width="64" height="64" data-hide-error>{% endif %}
+  <div class="min-w-0"><h1 class="h1 break-words">{{ club.name }}</h1>
+  {% if club.overall %}<p class="muted">{% if club.overall.get('skillRating') %}Skill rating {{ club.overall.skillRating }} · {% endif %}{{ club.overall.get('wins', '—') }}V {{ club.overall.get('ties', '—') }}E {{ club.overall.get('losses', '—') }}D na temporada</p>{% endif %}</div></section>
+<div class="card space-y-2"><h2 class="h2">É o seu time?</h2><p class="muted">Crie a conta grátis para guardar o histórico: a EA apaga os jogos antigos.</p>
+  {% if user %}<form method="post" action="/meus-clubes/adicionar"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><input type="hidden" name="club_id" value="{{ club_id }}"><input type="hidden" name="platform" value="{{ platform }}"><button class="btn btn-primary w-full">Acompanhar este time</button></form>
+  {% else %}<a class="btn btn-primary w-full" href="/cadastro?clube={{ club_id }}&plataforma={{ platform }}">É o meu time, criar conta</a>{% endif %}</div>
+<section class="space-y-2"><h2 class="h2">Últimos jogos</h2>
+  {% if not club.matches %}<p class="card muted">A EA não tem jogos recentes deste clube. Joguem uma partida e volte.</p>{% endif %}
+  <ul class="space-y-2">{% for m in club.matches[:10] %}<li class="card flex justify-between gap-2"><span class="min-w-0"><span class="block truncate">{{ m.opponent }}</span><span class="muted">{{ m.timestamp|when }}</span></span><strong class="text-xl tabular-nums">{{ m.goals_for }}–{{ m.goals_against }}</strong></li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

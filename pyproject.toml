@@ -1,41 +1,28 @@
 [build-system]
 requires = ["setuptools>=68"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "fc27-clubs"
-version = "0.1.0"
+version = "1.0.0"
 requires-python = ">=3.12"
-dependencies = [
-    "fc-clubs-api",
-    "fastapi",
-    "uvicorn[standard]",
-    "sqlalchemy>=2.0",
-    "alembic",
-    "jinja2",
-    "pydantic-settings",
-    "structlog",
-    "python-multipart",
-    "httpx",
-]
+dynamic = ["dependencies", "optional-dependencies"]
 
-[project.optional-dependencies]
-ocr = [
-    "Pillow",
-    "pytesseract",
-]
-dev = [
-    "httpx",
-    "pytest",
-    "pytest-asyncio",
-    "ruff",
-    "mypy",
-]
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+optional-dependencies.dev = { file = ["requirements-dev.txt"] }
+optional-dependencies.ocr = { file = ["requirements-ocr.txt"] }
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+"*" = ["*.html", "*.css", "*.js", "*.png", "*.svg", "*.ico", "*.pem", "*.webmanifest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-
-[tool.mypy]
-python_version = "3.12"
-strict = true

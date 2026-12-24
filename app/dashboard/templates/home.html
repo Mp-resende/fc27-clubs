@@ -4,49 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Upzin — O Ecossistema do Pro Clubs | Autoplay & Scouts</title>
-  <meta name="description" content="Duas ferramentas independentes para o Pro Clubs: Upzin Autoplay (evolução de Pro no console) e Upzin Scouts (inteligência de dados e estatísticas oficiais da EA).">
+  <meta name="description" content="Duas ferramentas independentes para o Pro Clubs: Upzin Autoplay (evolução de Pro no console) e Upzin Scouts (inteligência de dados e estatísticas da EA).">
   <link rel="icon" type="image/png" href="/static/assets/icone-32.png">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="/static/site.css">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              bg: '#08090D',
-              surface: '#0F121A',
-              card: '#131722',
-              border: 'rgba(255, 255, 255, 0.08)',
-              mint: '#00F59B',
-              mintDark: '#10B981',
-              accent: '#5BE38F',
-              cyan: '#38BDF8',
-              text: '#EEF1F8',
-              muted: '#94A3B8',
-              subtle: '#64748B'
-            }
-          },
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-            display: ['"Outfit"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace']
-          },
-          boxShadow: {
-            'glow-mint': '0 0 35px -5px rgba(0, 245, 155, 0.25)',
-            'glow-cyan': '0 0 35px -5px rgba(56, 189, 248, 0.25)'
-          }
-        }
-      }
-    }
-  </script>
 
   <style>
     .bg-grid-pattern {
@@ -160,7 +127,7 @@
       </h1>
 
       <p class="mt-4 text-sm sm:text-lg text-brand-muted max-w-2xl mx-auto leading-relaxed">
-        Seja para <strong class="text-white">evoluir seu jogador sem cansaço</strong> no videogame ou para <strong class="text-white">comandar seu time com dados oficiais da EA</strong>, selecione a solução ideal para o que você precisa hoje:
+        Seja para <strong class="text-white">evoluir seu jogador sem cansaço</strong> no videogame ou para <strong class="text-white">comandar seu time com dados do jogo</strong>, selecione a solução ideal para o que você precisa hoje:
       </p>
     </div>
 
@@ -244,7 +211,7 @@
             Upzin Scouts
           </h2>
           <p class="text-sm font-semibold text-brand-cyan mt-1">
-            Inteligência tática com telemetria oficial da EA Sports.
+            Inteligência tática com telemetria do jogo.
           </p>
 
           <p class="mt-4 text-xs sm:text-sm text-brand-muted leading-relaxed">
@@ -255,11 +222,11 @@
           <div class="mt-6 pt-5 border-t border-white/5 space-y-3 text-xs text-brand-muted">
             <div class="flex items-start gap-2.5">
               <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-cyan shrink-0 mt-0.5"></i>
-              <span><strong>Dados Oficiais da EA:</strong> Acompanhamento automático a cada 5 minutos direto dos servidores da EA.</span>
+              <span><strong>Dados do jogo:</strong> Acompanhamento automático a cada 30 minutos, direto dos servidores da EA.</span>
             </div>
             <div class="flex items-start gap-2.5">
               <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-cyan shrink-0 mt-0.5"></i>
-              <span><strong>Notas 0–100 & Resenha:</strong> Avaliação técnica ponderada por função em campo (zagueiro não compete com atacante).</span>
+              <span><strong>Time da semana e radar:</strong> escalação dos melhores e perfil de cada jogador a partir dos números da EA.</span>
             </div>
             <div class="flex items-start gap-2.5">
               <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-cyan shrink-0 mt-0.5"></i>
@@ -304,7 +271,7 @@
             <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Upzin Scouts
           </div>
           <p class="text-brand-muted">
-            É para <strong>o time inteiro</strong> que quer ver as notas dos jogos, quem jogou melhor, estatísticas oficiais e resenha pós-jogo no celular.
+            É para <strong>o time inteiro</strong> que quer ver as notas dos jogos, quem jogou melhor, estatísticas e imagens prontas para mandar no grupo.
           </p>
         </div>
       </div>
@@ -331,9 +298,10 @@
       </div>
 
       <p class="text-[11px] text-brand-subtle">
-        © 2026 Upzin. Plataforma independente para a comunidade de Pro Clubs.
+        © 2026 Upzin. Plataforma independente, não afiliada à EA Sports.
       </p>
     </div>
+    <p style="text-align:center;font-size:12px;margin-top:8px"><a href="/privacidade">Privacidade do Scouts</a> · <a href="/termos">Termos do Scouts</a></p>
   </footer>
 
   <script>

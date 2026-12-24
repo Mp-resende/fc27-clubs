@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block title %}Administração{% endblock %}
+{% block content %}
+<h1 class="h1">Administração</h1>
+<section class="card"><h2 class="h2">Uso</h2><dl class="grid grid-cols-2 sm:grid-cols-4 gap-2"><div><dt class="muted">contas</dt><dd class="text-xl font-bold">{{ total }}</dd></div>{% for k, v in metrics.items() %}<div><dt class="muted">{{ k }}</dt><dd class="text-xl font-bold">{{ v }}</dd></div>{% endfor %}</dl></section>
+<section class="card"><h2 class="h2">Clubes ativos ({{ clubs|length }})</h2><div class="overflow-x-auto"><table class="table"><tr><th>Clube</th><th>Última coleta</th><th>Falhas</th><th>Erro</th></tr>{% for cid, p, s in clubs %}<tr><td>{{ cid }} {{ p }}</td><td>{{ s.last_success_at|when if s and s.last_success_at else '—' }}</td><td>{{ s.failures if s else 0 }}</td><td class="max-w-[14rem] truncate">{{ (s.last_error if s else '') or '' }}</td></tr>{% endfor %}</table></div></section>
+<section class="card"><h2 class="h2">Erros recentes de coleta</h2><ul>{% for r in errors %}<li class="muted">{{ r.started_at|when }} · {{ r.club_id }} · {{ (r.error or r.status)[:120] }}</li>{% else %}<li class="muted">Nenhum.</li>{% endfor %}</ul></section>
+<section class="card space-y-2"><h2 class="h2">Link de redefinição de senha</h2><form method="post" action="/admin/redefinicao" class="flex flex-wrap gap-2 items-end"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><label class="label">E-mail<input class="input" type="email" name="email" required></label><button class="btn btn-ghost">Gerar</button></form>
+{% if reset_link %}<input class="input" readonly value="{{ reset_link }}" aria-label="Link"><p class="muted">Vale por 2 horas, uso único.</p>{% endif %}{% if reset_missing %}<p class="alert">Conta não encontrada.</p>{% endif %}</section>
+<section class="card"><h2 class="h2">Contas recentes</h2><ul>{% for u in accounts %}<li class="muted break-all">{{ u.email }} · {{ u.created_at|when('%d/%m/%Y') }}</li>{% endfor %}</ul></section>
+{% endblock %}

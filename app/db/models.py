@@ -6,6 +6,8 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Integer,
+    LargeBinary,
+    UniqueConstraint,
     String,
     Text,
 )
@@ -504,6 +506,8 @@ class MatchEvidence(Base):
         index=True,
     )
     stored_path = Column(String, nullable=False)
+    tracked_id = Column(Integer, index=True)
+    content = Column(LargeBinary)
     original_name = Column(String)
     content_type = Column(String)
     size_bytes = Column(Integer)
@@ -531,6 +535,7 @@ class Championship(Base):
     __tablename__ = "championships"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
+    tracked_id = Column(Integer, index=True)  # dono (tracked_clubs.id)
     name = Column(String, nullable=False)
     # league | knockout | groups | mixed | other
     format = Column(String, nullable=False, default="league")
@@ -599,6 +604,9 @@ class User(Base):
     plan_tier = Column(String(32), nullable=False, default="free")  # "free" | "pro"
     created_at = Column(String, nullable=False)
     updated_at = Column(String, nullable=False)
+    active_club_id = Column(Integer)  # tracked_clubs.id selecionado no menu
+    terms_accepted_at = Column(String)
+    api_key_hash = Column(String(64), index=True)
 
     tracked_clubs: list[TrackedClub] = relationship(
         "TrackedClub", back_populates="user", cascade="all, delete-orphan", uselist=True
@@ -634,6 +642,8 @@ class TrackedClub(Base):
     club_name = Column(String(128), nullable=True)
     is_active = Column(Integer, nullable=False, default=1)
     created_at = Column(String, nullable=False)
+    share_token = Column(String(64), index=True)  # link público somente leitura
+    overlay_token = Column(String(64), index=True)  # overlay do OBS
 
     user: User = relationship("User", back_populates="tracked_clubs")
 
@@ -692,3 +702,82 @@ class PaymentOrder(Base):
     def __repr__(self) -> str:
         return f"<PaymentOrder order_id={self.order_id!r} status={self.status!r} amount={self.amount_cents}>"
 
+
+
+# ── Dados de cada conta (nunca visíveis para outra) ──────────────────────
+
+
+class MatchOverride(Base):
+    """O que um time mudou em uma partida. A linha da EA em ``matches`` fica intacta."""
+
+    __tablename__ = "match_overrides"
+
+    tracked_id = Column(Integer, ForeignKey("tracked_clubs.id", ondelete="CASCADE"), primary_key=True)
+    match_id = Column(String, ForeignKey("matches.match_id", ondelete="CASCADE"), primary_key=True)
+    status = Column(String(16))  # valid | ignored | corrected | None
+    goals_for = Column(Integer)
+    goals_against = Column(Integer)
+    note = Column(Text)
+    video_url = Column(String)
+    is_wo = Column(Integer, nullable=False, default=0, server_default="0")
+    updated_at = Column(String, nullable=False)
+
+
+class Classification(Base):
+    """Partida de um time dentro de um campeonato dele."""
+
+    __tablename__ = "classifications"
+
+    tracked_id = Column(Integer, ForeignKey("tracked_clubs.id", ondelete="CASCADE"), primary_key=True)
+    match_id = Column(String, ForeignKey("matches.match_id", ondelete="CASCADE"), primary_key=True)
+    championship_id = Column(Integer, ForeignKey("championships.id", ondelete="CASCADE"), nullable=False, index=True)
+    stage = Column(String)
+    updated_at = Column(String, nullable=False)
+
+
+class PlayerLink(Base):
+    """Vínculo manual membro da EA -> jogador, por time."""
+
+    __tablename__ = "player_links"
+
+    tracked_id = Column(Integer, ForeignKey("tracked_clubs.id", ondelete="CASCADE"), primary_key=True)
+    alias = Column(String, primary_key=True)
+    player_key = Column(String, ForeignKey("players.player_key"), nullable=False)
+
+
+class ClubSync(Base):
+    """Estado da coleta de cada clube: falhas isoladas, espera e trava."""
+
+    __tablename__ = "club_sync"
+
+    club_id = Column(String(64), primary_key=True)
+    platform = Column(String(32), primary_key=True)
+    last_attempt_at = Column(String)
+    last_success_at = Column(String)
+    failures = Column(Integer, nullable=False, default=0, server_default="0")
+    next_attempt_at = Column(String)
+    lock_until = Column(String)
+    last_error = Column(Text)
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+
+    token_hash = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    expires_at = Column(String, nullable=False)
+    used_at = Column(String)
+
+
+class UsageEvent(Base):
+    """Medição própria, sem cookies de rastreio nem serviços de terceiros."""
+
+    __tablename__ = "usage_events"
+    __table_args__ = (UniqueConstraint("name", "user_id", "day", "ref"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(32), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False, default=0, server_default="0")
+    day = Column(String(10), nullable=False)
+    ref = Column(String(64), nullable=False, default="", server_default="")
+    count = Column(Integer, nullable=False, default=1, server_default="1")

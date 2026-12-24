@@ -16,6 +16,18 @@ from app.core.review import COUNTED_STATUSES
 from app.db.models import Club, Match, Player, PlayerMatchStats, PlayerName
 
 
+def _scope(club_id: str | None, match_ids: list[str] | None) -> list[Any]:
+    """Recorte de um time: suas partidas contadas (já com as edições dele)."""
+    criteria: list[Any] = (
+        [Match.review_status.in_(COUNTED_STATUSES)]
+        if match_ids is None
+        else [PlayerMatchStats.match_id.in_(match_ids)]
+    )
+    if club_id is not None:
+        criteria.append(PlayerMatchStats.club_id == club_id)
+    return criteria
+
+
 def calculate_performance_score(
     position: str,
     stats: dict[str, Any],
@@ -63,7 +75,9 @@ def calculate_performance_score(
     return round(score * confidence, 2)
 
 
-def get_player_full_profile(db: Session, player_key: str) -> dict[str, Any] | None:
+def get_player_full_profile(
+    db: Session, player_key: str, club_id: str | None = None, match_ids: list[str] | None = None
+) -> dict[str, Any] | None:
     """Consolida toda a telemetria, histórico de nomes, clubes e forma recente de um atleta."""
     player = db.get(Player, player_key)
     if player is None:
@@ -89,10 +103,7 @@ def get_player_full_profile(db: Session, player_key: str) -> dict[str, Any] | No
         )
         .join(Match, Match.match_id == PlayerMatchStats.match_id)
         .outerjoin(Club, Club.club_id == PlayerMatchStats.club_id)
-        .filter(
-            PlayerMatchStats.player_key == player_key,
-            Match.review_status.in_(COUNTED_STATUSES),
-        )
+        .filter(PlayerMatchStats.player_key == player_key, *_scope(club_id, match_ids))
         .order_by(Match.played_at.desc())
         .all()
     )
@@ -322,11 +333,13 @@ def search_suggest_entities(
     return results[:limit]
 
 
-def compare_players_profiles(db: Session, player_keys: list[str]) -> dict[str, Any]:
+def compare_players_profiles(
+    db: Session, player_keys: list[str], club_id: str | None = None, match_ids: list[str] | None = None
+) -> dict[str, Any]:
     """Compara 2 ou mais atletas lado a lado com deltas (+/-) estilo SpotXI /comparar/."""
     profiles: list[dict[str, Any]] = []
     for key in player_keys:
-        p = get_player_full_profile(db, key.strip())
+        p = get_player_full_profile(db, key.strip(), club_id, match_ids)
         if p and "summary" in p:
             profiles.append(p)
 
@@ -366,7 +379,9 @@ def compare_players_profiles(db: Session, player_keys: list[str]) -> dict[str, A
     }
 
 
-def get_team_of_the_week(db: Session, days: int = 7) -> dict[str, Any]:
+def get_team_of_the_week(
+    db: Session, days: int = 7, club_id: str | None = None, match_ids: list[str] | None = None
+) -> dict[str, Any]:
     """Gera a Seleção da Semana (TOTW) no esquema 3-1-4-2 estilo SpotXI."""
     from datetime import datetime, timedelta, timezone
 
@@ -376,10 +391,7 @@ def get_team_of_the_week(db: Session, days: int = 7) -> dict[str, Any]:
     rows = (
         db.query(PlayerMatchStats, Match.played_at)
         .join(Match, Match.match_id == PlayerMatchStats.match_id)
-        .filter(
-            Match.played_at >= cutoff,
-            Match.review_status.in_(COUNTED_STATUSES),
-        )
+        .filter(Match.played_at >= cutoff, *_scope(club_id, match_ids))
         .all()
     )
 
@@ -388,7 +400,7 @@ def get_team_of_the_week(db: Session, days: int = 7) -> dict[str, Any]:
         rows = (
             db.query(PlayerMatchStats, Match.played_at)
             .join(Match, Match.match_id == PlayerMatchStats.match_id)
-            .filter(Match.review_status.in_(COUNTED_STATUSES))
+            .filter(*_scope(club_id, match_ids))
             .all()
         )
 
@@ -472,6 +484,11 @@ def get_team_of_the_week(db: Session, days: int = 7) -> dict[str, Any]:
         mids = pool[4:9]
     if len(fwds) < 2 and len(pool) > 10:
         fwds = pool[9:11]
+
+    taken: set[str] = set()
+    for group, size in ((gks, 1), (defs, 3), (mids, 5), (fwds, 2)):
+        group[:] = [p for p in group if p["player_key"] not in taken]
+        taken.update(p["player_key"] for p in group[:size])
 
     # Ordenar por melhores
     gks.sort(key=lambda x: (x["saves"], x["score"]), reverse=True)

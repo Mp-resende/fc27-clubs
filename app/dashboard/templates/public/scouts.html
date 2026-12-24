@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block title %}Upzin Scouts — estatísticas do seu time de Pro Clubs{% endblock %}
+{% block head %}<meta name="description" content="Ache o seu time de Pro Clubs, veja partidas, notas e destaques. Grátis.">{% endblock %}
+{% block content %}
+<section class="space-y-2"><h1 class="text-3xl font-extrabold">Ache o seu time</h1>
+  <p class="muted text-base">Partidas, notas, time da semana e link para o elenco. Grátis.</p></section>
+<form method="get" action="/scouts" class="card grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+  <label class="label">Nome do clube<input class="input" name="q" value="{{ q }}" minlength="2" maxlength="60" required autocomplete="off" placeholder="Como aparece no jogo"></label>
+  <label class="label">Plataforma<select class="input" name="platform">{% for k, v in PLATFORMS.items() %}<option value="{{ k }}" {% if platform == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <button class="btn btn-primary">Buscar</button>
+</form>
+{% if problem == 'ea' %}<p class="alert">A EA não respondeu agora. Não é o seu time: tente de novo em alguns minutos.</p>{% endif %}
+{% if problem == 'nada' %}<p class="alert">Nenhum clube com “{{ q }}” nesta plataforma. Confira o nome e a plataforma, ou tente só uma parte do nome.</p>{% endif %}
+{% if results %}<ul class="space-y-2">{% for c in results[:20] %}<li><a class="card flex items-center gap-3 hover:border-brand-cyan" href="/clube/{{ c.platform }}/{{ c.club_id }}">
+  {% if c.crest_url %}<img src="{{ c.crest_url }}" alt="" width="48" height="48" loading="lazy" data-hide-error>{% endif %}
+  <span class="min-w-0"><span class="block truncate font-bold">{{ c.name }}</span><span class="muted">{% if c.division %}Divisão {{ c.division }} · {% endif %}{% if c.games is not none %}{{ c.games }} jogos · {{ c.wins }}V {{ c.ties }}E {{ c.losses }}D{% endif %}</span></span></a></li>{% endfor %}</ul>{% endif %}
+{% if not q %}<p><a class="link" href="/dashboard">Ver uma demonstração</a></p>{% endif %}
+{% endblock %}

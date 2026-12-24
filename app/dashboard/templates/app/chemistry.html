@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}Duplas — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Duplas e panelinhas</h1>
+{% for title, groups, size in [('Duplas que mais vencem', data.duos, 2), ('Panelinhas de 5', data.lineups, 5)] %}
+<section class="card"><h2 class="h2">{{ title }}</h2>
+  {% if not groups %}<p class="muted">{% if data.missing %}Faltam {{ data.missing }} partida(s).{% else %}Ainda nenhum grupo de {{ size }} jogou 3 vezes junto.{% endif %}</p>{% endif %}
+  <ul class="divide-y divide-white/10">{% for g in groups %}<li class="py-2 flex justify-between gap-3"><span class="min-w-0 break-words">{{ g.names|join(', ') }}</span><span class="whitespace-nowrap text-right"><strong>{{ g.rate }}%</strong><br><span class="muted">{{ g.wins }}/{{ g.matches }} vitórias</span></span></li>{% endfor %}</ul>
+</section>{% endfor %}
+{% endblock %}

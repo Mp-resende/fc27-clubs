@@ -1,7 +1,9 @@
+"""Consultas ao vivo à EA para quem ainda não tem conta, com cache curto."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone, timedelta
 import threading
+import time
 from typing import Any
 
 import structlog
@@ -10,165 +12,137 @@ from app.config import settings
 
 log = structlog.get_logger(__name__)
 
-# In-memory thread-safe cache: {f"{platform}:{club_id}": (expires_at, data)}
-_CACHE: dict[str, tuple[datetime, dict[str, Any]]] = {}
+PLATFORMS = {"common-gen5": "PS5 / Xbox Series / PC", "common-gen4": "PS4 / Xbox One", "nx": "Switch"}
+TTL = 600
+_CACHE: dict[str, tuple[float, Any]] = {}
 _LOCK = threading.Lock()
-CACHE_TTL_MINUTES = 10
 
 
-def _get_ea_client() -> object:
-    try:
-        from fc_clubs_api import FC27API  # type: ignore[import]
-        return FC27API(timeout=settings.EA_TIMEOUT_SECONDS, output="raw")
-    except ImportError:
-        return None
+class EAUnavailable(RuntimeError):
+    """A EA não respondeu; diferente de "não encontrado"."""
 
 
-def fetch_ea_public_club(club_id: str, platform: str = "common-gen5") -> dict[str, Any]:
-    """Fetch live club info and recent matches from EA, cached for 10 minutes.
-    
-    Does NOT persist to the permanent database.
-    """
-    key = f"{platform}:{club_id}"
-    now = datetime.now(timezone.utc)
+def clean_platform(value: str | None) -> str:
+    return value if value in PLATFORMS else "common-gen5"
 
+
+def make_client(platform: str) -> Any:
+    from fc_clubs_api import FC27API
+
+    return FC27API(platform=clean_platform(platform), timeout=settings.EA_TIMEOUT_SECONDS, output="raw")
+
+
+def _cached(key: str, build: Any) -> Any:
+    now = time.monotonic()
     with _LOCK:
-        if key in _CACHE:
-            expires_at, cached_data = _CACHE[key]
-            if now < expires_at:
-                return cached_data
-
-    # Fetch from EA
-    client = _get_ea_client()
-    data: dict[str, Any] = {
-        "club_id": club_id,
-        "platform": platform,
-        "name": f"Clube {club_id}",
-        "matches": [],
-        "overall": None,
-        "source": "unavailable",
-        "ok": False,
-        "error": None,
-        "fetched_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
-
-    if client and hasattr(client, "get_club_matches"):
-        try:
-            matches = client.get_club_matches(club_id=club_id, match_type="friendlyMatch", count=10)
-            data["matches"] = matches or []
-            data["source"] = "ea_live"
-            data["ok"] = True
-            if matches and isinstance(matches, list) and len(matches) > 0:
-                clubs_dict = matches[0].get("clubs", {})
-                if club_id in clubs_dict:
-                    data["name"] = clubs_dict[club_id].get("details", {}).get("name", data["name"])
-            with _LOCK:
-                _CACHE[key] = (now + timedelta(minutes=CACHE_TTL_MINUTES), data)
-        except Exception as exc:
-            log.warning("ea_public_cache.fetch_failed", club_id=club_id, error=str(exc))
-            data["error"] = "Não foi possível consultar a EA Sports no momento."
-    else:
-        data["error"] = "Cliente EA Sports indisponível."
-
-    return data
+        hit = _CACHE.get(key)
+        if hit and hit[0] > now:
+            return hit[1]
+    value = build()
+    with _LOCK:
+        if len(_CACHE) > 2000:
+            _CACHE.clear()
+        _CACHE[key] = (now + TTL, value)
+    return value
 
 
-def search_ea_clubs_by_name(query: str, platform: str = "common-gen5") -> list[dict[str, Any]]:
-    """Search for Pro Clubs on EA by name or ID.
-    
-    Returns a standardized list of clubs matching the search query.
-    Cached for CACHE_TTL_MINUTES in memory.
-    """
-    clean_query = query.strip()
-    if not clean_query:
+def crest_url(asset: object) -> str | None:
+    if not asset or str(asset) == "0":
+        return None
+    return (
+        "https://eafc24.content.easports.com/fifa/fltOnlineAssets/"
+        f"24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256/l{asset}.png"
+    )
+
+
+def search_clubs(query: str, platform: str = "common-gen5") -> list[dict[str, Any]]:
+    query, platform = query.strip()[:60], clean_platform(platform)
+    if len(query) < 2:
         return []
 
-    cache_key = f"search:{platform}:{clean_query.lower()}"
-    now = datetime.now(timezone.utc)
-
-    with _LOCK:
-        if cache_key in _CACHE:
-            expires_at, cached_list = _CACHE[cache_key]
-            if now < expires_at:
-                return cached_list  # type: ignore[return-value]
-
-    client = _get_ea_client()
-    results: list[dict[str, Any]] = []
-
-    if client:
+    def build() -> list[dict[str, Any]]:
         try:
-            # 1. Se o usuário digitou texto, busca por nome na EA
-            raw_clubs = []
-            if hasattr(client, "search_club_by_name"):
-                try:
-                    raw_clubs = client.search_club_by_name(clean_query) or []
-                except Exception as exc:
-                    log.warning("ea_public_cache.search_name_failed", query=clean_query, error=str(exc))
+            raw = make_client(platform).search_club_by_name(query, all_columns=True) or []
+        except Exception as exc:  # noqa: BLE001
+            log.warning("ea.search_failed", error=str(exc))
+            raise EAUnavailable(str(exc)) from exc
+        results = []
+        for item in raw if isinstance(raw, list) else []:
+            info = item.get("clubInfo") or {}
+            club_id = str(item.get("clubId") or info.get("clubId") or "")
+            if not club_id.isdigit():
+                continue
+            kit = info.get("customKit") or {}
+            results.append(
+                {
+                    "club_id": club_id,
+                    "platform": platform,
+                    "name": item.get("clubName") or info.get("name") or f"Clube {club_id}",
+                    "division": item.get("currentDivision"),
+                    "wins": item.get("wins"),
+                    "ties": item.get("ties"),
+                    "losses": item.get("losses"),
+                    "games": item.get("gamesPlayed"),
+                    "crest_url": crest_url(info.get("teamId") or kit.get("crestAssetId")),
+                }
+            )
+        return results
 
-            # 2. Se a busca por nome retornou resultados, formata cada um
-            seen_ids = set()
-            if isinstance(raw_clubs, list):
-                for item in raw_clubs:
-                    if not isinstance(item, dict):
-                        continue
-                    cid = str(item.get("clubId") or item.get("clubInfo", {}).get("clubId") or "").strip()
-                    if not cid or cid in seen_ids:
-                        continue
-                    seen_ids.add(cid)
+    return _cached(f"s:{platform}:{query.lower()}", build)
 
-                    cinfo = item.get("clubInfo", {})
-                    cname = item.get("clubName") or cinfo.get("name") or f"Clube {cid}"
-                    cdiv = item.get("currentDivision") or "Divisão Aberta"
-                    
-                    # Identificar Asset ID do Escudo
-                    custom_kit = cinfo.get("customKit", {})
-                    crest_asset = (
-                        custom_kit.get("crestAssetId")
-                        or cinfo.get("teamId")
-                    )
-                    crest_url = None
-                    if crest_asset and str(crest_asset) != "0":
-                        crest_url = (
-                            "https://eafc24.content.easports.com/fifa/fltOnlineAssets/"
-                            "24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256/"
-                            f"l{crest_asset}.png"
-                        )
 
-                    results.append({
-                        "club_id": cid,
-                        "name": cname,
-                        "platform": item.get("platform", platform),
-                        "current_division": cdiv,
-                        "wins": item.get("wins", 0),
-                        "losses": item.get("losses", 0),
-                        "ties": item.get("ties", 0),
-                        "games_played": item.get("gamesPlayed", 0),
-                        "crest_url": crest_url,
-                    })
+def club_preview(club_id: str, platform: str = "common-gen5") -> dict[str, Any]:
+    """Dados reais do clube (sem gravar): nome, escudo, temporada e últimos jogos."""
+    platform = clean_platform(platform)
+    if not club_id.isdigit() or len(club_id) > 12:
+        return {}
 
-            # 3. Se a query for numérica e ainda não estiver nos resultados, tenta busca direta por ID
-            if clean_query.isdigit() and clean_query not in seen_ids:
-                try:
-                    club_data = fetch_ea_public_club(clean_query, platform)
-                    if club_data:
-                        results.insert(0, {
-                            "club_id": clean_query,
-                            "name": club_data.get("name") or f"Clube {clean_query}",
-                            "platform": platform,
-                            "current_division": "EA Live",
-                            "wins": "-",
-                            "losses": "-",
-                            "ties": "-",
-                            "games_played": len(club_data.get("matches", [])),
-                            "crest_url": None,
-                        })
-                except Exception as exc:
-                    log.warning("ea_public_cache.direct_id_fallback_failed", club_id=clean_query, error=str(exc))
+    def build() -> dict[str, Any]:
+        client = make_client(platform)
+        matches: list[dict[str, Any]] = []
+        failures = 0
+        for kind in ("leagueMatch", "playoffMatch", "friendlyMatch"):
+            try:
+                matches += client.get_club_matches(club_id, kind, 10) or []
+            except Exception as exc:  # noqa: BLE001
+                failures += 1
+                log.warning("ea.matches_failed", kind=kind, error=str(exc))
+        if failures == 3:
+            raise EAUnavailable("sem resposta da EA")
+        data: dict[str, Any] = {"club_id": club_id, "platform": platform, "name": None,
+                                "crest_url": None, "matches": [], "overall": None}
+        for raw in sorted(matches, key=lambda m: int(m.get("timestamp") or 0), reverse=True):
+            clubs = raw.get("clubs") or {}
+            mine = clubs.get(club_id)
+            if not mine:
+                continue
+            other_id = next((c for c in clubs if c != club_id), None)
+            other = clubs.get(other_id) or {}
+            details = mine.get("details") or {}
+            data["name"] = data["name"] or details.get("name")
+            data["crest_url"] = data["crest_url"] or crest_url(details.get("teamId"))
+            data["matches"].append(
+                {
+                    "timestamp": int(raw.get("timestamp") or 0),
+                    "goals_for": int(mine.get("goals") or 0),
+                    "goals_against": int(other.get("goals") or 0),
+                    "opponent": (other.get("details") or {}).get("name") or other_id,
+                }
+            )
+        try:
+            overall = client.get_club_overall_stats(club_id)
+            if isinstance(overall, list) and overall:
+                data["overall"] = overall[0]
+        except Exception as exc:  # noqa: BLE001
+            log.warning("ea.overall_failed", error=str(exc))
+        if not data["name"]:
+            try:
+                info = client.get_club_details(club_id) or {}
+                entry = info.get(club_id) or {}
+                data["name"] = entry.get("name")
+                data["crest_url"] = data["crest_url"] or crest_url(entry.get("teamId"))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("ea.details_failed", error=str(exc))
+        return data
 
-        except Exception as exc:
-            log.warning("ea_public_cache.search_failed", query=clean_query, error=str(exc))
-
-    with _LOCK:
-        _CACHE[cache_key] = (now + timedelta(minutes=CACHE_TTL_MINUTES), results)
-
-    return results
+    return _cached(f"c:{platform}:{club_id}", build)

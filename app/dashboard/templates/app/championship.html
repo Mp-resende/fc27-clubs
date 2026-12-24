@@ -1,0 +1,12 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import csrf, stat, match_list %}
+{% block title %}{{ champ.name }} — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1 break-words">{{ champ.name }}</h1>
+<div class="grid grid-cols-3 gap-2 sm:grid-cols-6">{{ stat('Jogos', campaign.played) }}{{ stat('Vitórias', campaign.wins) }}{{ stat('Empates', campaign.draws) }}{{ stat('Derrotas', campaign.losses) }}{{ stat('Saldo', campaign.goal_diff) }}{{ stat('Pontos', campaign.points) }}</div>
+{{ match_list(matches, 'Abra uma partida e escolha este campeonato nos ajustes.') }}
+<div class="card flex flex-wrap gap-2 items-end">
+  <form method="post" action="/campeonatos/{{ champ.id }}/renomear" class="flex gap-2 items-end">{{ csrf(request) }}<label class="label">Nome<input class="input" name="name" value="{{ champ.name }}" maxlength="80"></label><button class="btn btn-ghost">Renomear</button></form>
+  <form method="post" action="/campeonatos/{{ champ.id }}/arquivar">{{ csrf(request) }}<button class="btn btn-ghost">{{ 'Reativar' if champ.status == 'archived' else 'Arquivar' }}</button></form>
+  <form method="post" action="/campeonatos/{{ champ.id }}/excluir" data-confirm="Excluir este campeonato?">{{ csrf(request) }}<button class="btn btn-danger">Excluir</button></form>
+</div>
+{% endblock %}

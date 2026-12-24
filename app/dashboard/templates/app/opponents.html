@@ -1,0 +1,16 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import csrf, stat %}
+{% block title %}Adversários — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Dossiê do adversário</h1>
+{% if not options %}<p class="card muted">Falta 1 partida para existir um adversário.</p>{% else %}
+<form method="get" class="card flex flex-wrap items-end gap-2"><label class="label flex-1">Adversário<select class="input" name="id" data-autosubmit><option value="">Escolha</option>{% for cid, name, n in options %}<option value="{{ cid }}" {% if dossier and dossier.id == cid %}selected{% endif %}>{{ name }} ({{ n }})</option>{% endfor %}</select></label><button class="btn btn-primary">Ver</button></form>{% endif %}
+{% if dossier %}
+<h2 class="h2">{{ dossier.name }}</h2>
+<div class="grid grid-cols-3 gap-2">{{ stat('Vitórias', dossier.h2h.wins) }}{{ stat('Empates', dossier.h2h.draws) }}{{ stat('Derrotas', dossier.h2h.losses) }}</div>
+<section class="card"><h3 class="h2">Confrontos</h3><ul class="divide-y divide-white/10">{% for m in dossier.h2h.meetings %}<li><a class="flex justify-between py-2" href="/partidas/{{ m.match_id }}"><span>{{ m.played_at|when }} · {{ m.type_label }}</span><strong><span class="badge badge-{{ m.letter|pt }}">{{ m.letter|pt }}</span> {{ m.goals_for }}–{{ m.goals_against }}</strong></a></li>{% endfor %}</ul></section>
+<section class="card"><h3 class="h2">Quem marcar de perto</h3><ul class="divide-y divide-white/10">{% for p in dossier.threats %}<li class="py-2 flex justify-between gap-2"><span class="truncate">{{ p.name }}</span><span class="muted whitespace-nowrap">{{ p.matches }} j · {{ p.goals }} g · {{ p.assists }} a · nota {{ p.avg_rating }}</span></li>{% endfor %}</ul></section>
+<section class="card space-y-2"><h3 class="h2">Temporada dele na EA</h3>
+  {% if dossier.official %}<p>{{ dossier.official.wins }} vitórias · {{ dossier.official.get('ties', dossier.official.get('draws')) }} empates · {{ dossier.official.losses }} derrotas</p>{% else %}<p class="muted">Ainda não buscamos.</p>{% endif %}
+  {% if not scope.demo %}<form method="post" action="/adversarios/{{ dossier.id }}/atualizar">{{ csrf(request) }}<button class="btn btn-ghost">Buscar na EA</button></form>{% endif %}</section>
+{% endif %}
+{% endblock %}

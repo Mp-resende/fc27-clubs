@@ -1,0 +1,10 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import match_list %}
+{% block title %}Partidas — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Partidas</h1>
+<div class="flex gap-2 overflow-x-auto">
+  {% for url, label, on in [('/partidas','Todas', not filtro and not tipo),('/partidas?tipo=league','Liga', tipo=='league'),('/partidas?tipo=friendly','Amistosos', tipo=='friendly'),('/partidas?tipo=playoff','Playoffs', tipo=='playoff'),('/partidas?filtro=revisar','Conferir', filtro=='revisar')] %}<a class="tab {% if on %}tab-on{% endif %}" href="{{ url }}">{{ label }}</a>{% endfor %}
+</div>
+{{ match_list(matches, 'Nenhuma partida neste filtro.') }}
+{% if not scope.demo %}<p><a class="link" href="/exportar/partidas.csv">Baixar partidas (CSV)</a></p>{% endif %}
+{% endblock %}

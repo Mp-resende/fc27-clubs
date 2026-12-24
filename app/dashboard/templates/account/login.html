@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block title %}Entrar — Upzin Scouts{% endblock %}
+{% block content %}
+<form method="post" action="/login" class="card mx-auto max-w-md space-y-3">
+  <h1 class="h1">Entrar</h1><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+  <label class="label">E-mail<input class="input" type="email" name="email" value="{{ email or '' }}" autocomplete="email" required></label>
+  <label class="label">Senha<input class="input" type="password" name="password" autocomplete="current-password" required></label>
+  <button class="btn btn-primary w-full">Entrar</button>
+  <p class="flex justify-between text-sm"><a class="link" href="/recuperar-senha">Esqueci a senha</a><a class="link" href="/cadastro">Criar conta</a></p>
+</form>
+{% endblock %}

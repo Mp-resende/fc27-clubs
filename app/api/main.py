@@ -1,31 +1,20 @@
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.routers import (
-    analytics,
-    auth,
-    championships,
-    clubs,
-    export,
-    health,
-    ingest,
-    matches,
-    payments,
-    players,
-    public_ea,
-    review,
-    tasks,
-)
+from app.api.routers import health, public_ea, tasks, team
 from app.config import settings
-from app.dashboard.routes import router as dashboard_router
+from app.dashboard import account, public
+from app.dashboard import team as team_pages
+from app.dashboard.common import STATIC, render
+from app.db import migrate
 
 log = structlog.get_logger(__name__)
 
@@ -33,70 +22,57 @@ log = structlog.get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     log.info("api.startup")
-    try:
-        from app.db.base import Base
-        from app.db.session import engine
-        Base.metadata.create_all(bind=engine)
-        log.info("db.tables_verified")
-    except Exception as exc:
-        log.warning("db.tables_verify_error", error=str(exc))
+    migrate.upgrade()
     yield
-    log.info("api.shutdown")
 
 
-app = FastAPI(
-    title="FC27 Clubs API",
-    version="0.1.0",
-    lifespan=lifespan,
-)
-
-_cors_origins = [
-    origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()
-]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=_cors_origins,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Admin-Key", "X-Webhook-Secret"],
-)
+app = FastAPI(title="Upzin Scouts", version="1.0.0", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.middleware("http")
-async def security_headers_middleware(request: Request, call_next):
+async def security_headers(request: Request, call_next):
     response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault(
-        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
-    )
+    headers = response.headers
+    headers.setdefault("X-Content-Type-Options", "nosniff")
+    headers.setdefault("X-Frame-Options", "DENY")
+    headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    # links privados (/p, /obs, /redefinir) não vazam no Referer
+    secret = request.url.path.startswith(("/p/", "/obs/", "/redefinir/"))
+    headers.setdefault("Referrer-Policy", "no-referrer" if secret else "strict-origin-when-cross-origin")
+    if request.cookies.get("fc27_session") and not request.url.path.startswith("/static/"):
+        headers.setdefault("Cache-Control", "private, no-store")
     return response
 
 
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 303:
+        return JSONResponse(None, status_code=303, headers=exc.headers)
+    if request.url.path.startswith(("/api/", "/tarefas/")):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    return render(request, "public/error.html",
+                  {"code": exc.status_code, "detail": exc.detail}, exc.status_code)
+
+
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    log.error("api.unhandled_exception", path=request.url.path, error=str(exc))
-    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+async def unhandled(request: Request, exc: Exception) -> JSONResponse:
+    log.error("api.unhandled_exception", path=request.url.path, error=type(exc).__name__)
+    return JSONResponse({"detail": "Erro interno. Já registramos."}, status_code=500)
 
 
-app.include_router(health.router)
-app.include_router(auth.router)
-app.include_router(payments.router)
-app.include_router(public_ea.router)
-app.include_router(clubs.router)
-app.include_router(championships.router)
-app.include_router(matches.router)
-app.include_router(players.router)
-app.include_router(analytics.router)
-app.include_router(review.router)
-app.include_router(ingest.router)
-app.include_router(export.router)
-app.include_router(tasks.router)
-app.include_router(dashboard_router)
+for module in (health, public_ea, team, tasks):
+    app.include_router(module.router)
+app.include_router(public.router)
+app.include_router(account.router)
+app.include_router(team_pages.router)
 
-import pathlib
+if settings.BILLING_ENABLED:
+    # código de pagamento preservado; desligado, nenhuma rota dele existe
+    from app.api.routers import payments
+    from app.dashboard import billing
 
-_static_dir = pathlib.Path(__file__).parent.parent / "dashboard" / "static"
-if _static_dir.exists():
-    app.mount("/static", StaticFiles(directory=str(_static_dir)), name="static")
+    app.include_router(payments.router)
+    app.include_router(billing.router)
+
+app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

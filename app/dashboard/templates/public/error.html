@@ -1,0 +1,3 @@
+{% extends "layout.html" %}
+{% block title %}Ops — Upzin Scouts{% endblock %}
+{% block content %}<section class="card space-y-3 text-center"><h1 class="h1">{{ code }}</h1><p>{{ detail if detail and detail != 'Not Found' else 'Página não encontrada.' }}</p><a class="btn btn-primary" href="/">Ir para o início</a></section>{% endblock %}

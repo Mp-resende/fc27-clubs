@@ -1,0 +1,17 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import csrf, match_list %}
+{% block title %}Compartilhar — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Compartilhar</h1>
+{% for kind, url, title, text in [('link', share_url, 'Link do elenco', 'Página somente leitura para mandar no grupo. Quem tiver o link vê retrospecto, jogos e destaques.'), ('overlay', overlay_url, 'Overlay para OBS', 'Fundo transparente com o retrospecto da sessão. No OBS, adicione como fonte Navegador (400×120).')] %}
+<section class="card space-y-2"><h2 class="h2">{{ title }}</h2><p class="muted">{{ text }}</p>
+  {% if url %}<input class="input" readonly value="{{ url }}" aria-label="{{ title }}">
+    <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-primary" data-copy="{{ url }}">Copiar</button>
+    {% if kind == 'link' %}<a class="btn btn-ghost" href="https://wa.me/?text={{ (scope.name ~ ' no Upzin Scouts: ' ~ url)|urlencode }}" target="_blank" rel="noopener">Enviar no WhatsApp</a>{% endif %}
+    <form method="post" action="/compartilhar/{{ kind }}/desativar">{{ csrf(request) }}<button class="btn btn-danger">Desativar</button></form></div>
+  {% else %}<form method="post" action="/compartilhar/{{ kind }}/ativar">{{ csrf(request) }}<button class="btn btn-primary">Ativar</button></form>{% endif %}
+</section>{% endfor %}
+<section class="card space-y-2"><h2 class="h2">Imagens prontas</h2><p class="muted">Último jogo e time da semana, em 1080×1080 e 1080×1920.</p>
+  <div class="flex flex-wrap gap-2">{% for kind, label in [('resultado','Resultado'),('craque','Craque'),('totw','TOTW')] %}<a class="btn btn-ghost" href="/imagens/{{ kind }}.png">{{ label }} 1:1</a><a class="btn btn-ghost" href="/imagens/{{ kind }}.png?formato=story">{{ label }} stories</a>{% endfor %}</div>
+  <p class="muted">Para outra partida, abra-a em Partidas.</p></section>
+{{ match_list(recent) }}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import csrf %}
+{% block title %}Jogadores — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Jogadores</h1>
+<div class="flex gap-2 overflow-x-auto">{% for key, label in [('power','Desempenho'),('rating','Nota'),('goals','Gols'),('assists','Assistências'),('minutes','Minutos'),('name','Nome')] %}<a class="tab {% if ordem == key %}tab-on{% endif %}" href="/jogadores?ordem={{ key }}">{{ label }}</a>{% endfor %}</div>
+{% if not players %}<p class="card muted">Os jogadores aparecem depois da primeira partida.</p>{% endif %}
+<ul class="grid gap-2 sm:grid-cols-2">{% for p in players %}
+  <li><a class="card block hover:border-brand-cyan" href="/jogadores/{{ p.player_key }}"><span class="block truncate font-bold">{{ p.playername }}</span>
+  <span class="muted">{{ p.matches }} jogo{{ '' if p.matches == 1 else 's' }} · {{ p.goals }} gols · {{ p.assists }} assist. · nota {{ p.avg_rating or '—' }}</span></a></li>{% endfor %}</ul>
+{% if not scope.demo %}
+<p><a class="link" href="/exportar/jogadores.csv">Baixar estatísticas (CSV)</a></p>
+{% if members and players %}<details class="card"><summary class="h2 cursor-pointer">Vincular nomes do elenco da EA</summary>
+  <p class="muted my-2">Use quando o nome no elenco da EA for diferente do nome nas partidas.</p>
+  {% for m in members %}<form method="post" action="/jogadores/vincular" class="flex flex-wrap items-center gap-2 py-1">{{ csrf(request) }}<input type="hidden" name="membro" value="{{ m.name }}">
+    <span class="w-40 truncate">{{ m.name }}</span><label class="sr-only" for="v{{ loop.index }}">Jogador de {{ m.name }}</label>
+    <select id="v{{ loop.index }}" class="input flex-1" name="player_key"><option value="">—</option>{% for p in players %}<option value="{{ p.player_key }}" {% if m.player_key == p.player_key %}selected{% endif %}>{{ p.playername }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost">Salvar</button></form>{% endfor %}
+</details>{% endif %}{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+# Coleta das partidas sem depender de computador ou visita.
+# Falha (e o GitHub avisa por e-mail) se o site, o banco ou a coleta não estiverem bem.
+name: coleta
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: coleta
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://scouts.upzinautoplay.com.br
+    steps:
+      - name: Acordar o site
+        run: curl -sS --retry 4 --retry-all-errors --retry-delay 20 -m 120 -o /dev/null "$SITE/health"
+      - name: Coletar
+        run: |
+          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=upzin-scouts" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          curl -sS --fail-with-body -m 180 -X POST -H "Authorization: Bearer $TOKEN" "$SITE/tarefas/coletar"
+      - name: Conferir saúde
+        run: |
+          BODY=$(curl -sS --fail-with-body -m 60 "$SITE/health")
+          echo "$BODY"
+          echo "$BODY" | jq -e '.db == "ok" and .coleta.status != "atrasada"' >/dev/null

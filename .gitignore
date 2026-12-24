@@ -12,3 +12,9 @@ build/
 *.egg-info/
 .venv/
 venv/
+.env.*
+!.env.example
+*.db
+*.pem
+!app/backup_public.pem
+node_modules/

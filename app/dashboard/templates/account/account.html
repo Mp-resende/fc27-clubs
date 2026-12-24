@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}Minha conta — Upzin Scouts{% endblock %}
+{% block content %}
+<h1 class="h1">Minha conta</h1><p class="muted break-all">{{ user.email }}</p>
+<section class="card space-y-2"><h2 class="h2">Sessão</h2><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><button class="btn btn-ghost">Sair</button></form></section>
+<section class="card space-y-2"><h2 class="h2">Chave do bot do Telegram</h2><p class="muted">Permite que o bot consulte o seu time. Gerar uma nova cancela a anterior.</p>
+  {% if new_key %}<p class="notice">Copie agora; ela não aparece de novo.</p><input class="input font-mono" readonly value="{{ new_key }}" aria-label="Chave"><button type="button" class="btn btn-primary" data-copy="{{ new_key }}">Copiar</button>{% endif %}
+  <form method="post" action="/conta/chave"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><button class="btn btn-ghost">Gerar chave</button></form></section>
+<section class="card space-y-2"><h2 class="h2">Seus dados</h2><a class="btn btn-ghost" href="/conta/exportar">Baixar meus dados</a></section>
+<section class="card space-y-2 border-red-400/40"><h2 class="h2">Excluir conta</h2><p class="muted">Apaga a conta, seus ajustes, campeonatos e prints. Não dá para desfazer.</p>
+  <form method="post" action="/conta/excluir" class="space-y-2" data-confirm="Apagar a conta para sempre?"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><label class="label">Confirme sua senha<input class="input" type="password" name="password" autocomplete="current-password" required></label><button class="btn btn-danger">Excluir minha conta</button></form></section>
+{% endblock %}

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ club.name }} — Upzin Scouts</title><meta name="robots" content="noindex">
+<meta property="og:title" content="{{ club.name }} no Upzin Scouts">
+<meta property="og:description" content="{{ local.wins }} vitórias, {{ local.draws }} empates e {{ local.losses }} derrotas em {{ local.played }} jogos.">
+<meta property="og:image" content="{{ url }}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="{{ url }}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/assets/icone-32.png"><link rel="stylesheet" href="/static/app.css"></head>
+<body class="min-h-screen bg-brand-bg text-brand-text">
+<main class="mx-auto max-w-lg px-4 py-5 space-y-4">
+  <p class="text-brand-cyan font-extrabold">Upzin Scouts</p><h1 class="h1 break-words">{{ club.name }}</h1>
+  <div class="card grid grid-cols-4 text-center">{% for l, v in [('Jogos', local.played), ('V', local.wins), ('E', local.draws), ('D', local.losses)] %}<div><div class="text-2xl font-extrabold">{{ v }}</div><div class="muted">{{ l }}</div></div>{% endfor %}</div>
+  <section class="card"><h2 class="h2">Últimos jogos</h2><ul class="divide-y divide-white/10">{% for cm, m, opponent, letter in recent %}<li class="py-2 flex justify-between gap-2"><span class="truncate"><span class="badge badge-{{ letter }}">{{ letter }}</span> {{ opponent }}</span><strong>{{ cm.goals_for }}–{{ cm.goals_against }}</strong></li>{% endfor %}</ul></section>
+  <section class="card"><h2 class="h2">Destaques</h2><ul class="divide-y divide-white/10">{% for p in top %}<li class="py-2 flex justify-between gap-2"><span class="truncate">{{ p.playername }}</span><span class="muted whitespace-nowrap">{{ p.goals }} g · {{ p.assists }} a · nota {{ p.avg_rating or '—' }}</span></li>{% endfor %}</ul></section>
+  <a class="btn btn-primary w-full" href="/scouts">Ver o meu time, grátis</a>
+  <p class="muted text-xs">O Upzin não é afiliado à EA Sports. Usamos dados públicos do jogo.</p>
+</main></body></html>

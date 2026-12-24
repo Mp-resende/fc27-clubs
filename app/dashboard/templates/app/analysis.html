@@ -1,0 +1,13 @@
+{% extends "layout.html" %}{% from "app/_macros.html" import stat %}
+{% block title %}Análise — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Análise do time</h1>
+<div class="flex gap-2 overflow-x-auto">{% for k, l in [('','Tudo'),('league','Liga'),('friendly','Amistosos'),('playoff','Playoffs')] %}<a class="tab {% if tipo == k %}tab-on{% endif %}" href="/analise{{ '?tipo=' ~ k if k else '' }}">{{ l }}</a>{% endfor %}</div>
+<div class="grid grid-cols-3 gap-2">{{ stat('Jogos', local.played) }}{{ stat('Aproveitamento %', local.win_rate) }}{{ stat('Gols pró', local.goals_for) }}</div>
+<section class="card"><h2 class="h2">Sessões</h2>
+  {% if not sessions %}<p class="muted">Falta 1 partida.</p>{% endif %}
+  <ul class="divide-y divide-white/10">{% for s in sessions %}<li class="py-2 flex justify-between gap-2"><span>{{ s.date }} · {{ s.wins }}V {{ s.draws }}E {{ s.losses }}D</span><span class="muted">{{ s.goals_for }}–{{ s.goals_against }} · nota da sessão {{ s.grade }}</span></li>{% endfor %}</ul></section>
+<section class="card"><h2 class="h2">Telemetria</h2>
+  {% if not totals %}<p class="muted">A EA só envia estes detalhes em jogos de liga e playoff.</p>{% endif %}
+  <dl class="grid gap-x-6 sm:grid-cols-2">{% for label, value in totals %}<div class="flex justify-between border-b border-white/10 py-1"><dt class="muted">{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl></section>
+{% endblock %}

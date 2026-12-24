@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block title %}Time da semana — {{ scope.name }}{% endblock %}
+{% block content %}
+<h1 class="h1">Time da semana</h1>
+{% if not totw.ready %}<p class="card muted">Faltam {{ totw.missing or 1 }} partida(s) para montar o time da semana.</p>{% else %}
+<p class="muted">Esquema 3-1-4-2 · {{ totw.period }} · {{ totw.matches }} jogos</p>
+{% if totw.star %}<p class="notice">Craque: <strong>{{ totw.star.name }}</strong> · nota {{ totw.star.avg_rating }}</p>{% endif %}
+<div class="card space-y-4 bg-emerald-950/40">
+  {% for line in totw.lines|reverse %}<div class="flex flex-wrap justify-center gap-2">
+    {% for p in line.players %}<a href="/jogadores/{{ p.player_key }}" class="card w-[30%] min-w-[5.5rem] text-center p-2"><span class="block truncate text-sm font-bold">{{ p.name }}</span><span class="muted">{{ {'GK':'GOL','DEF':'DEF','MID':'MEI','FWD':'ATA'}[line.group] }} · {{ p.avg_rating }}</span></a>{% endfor %}
+    {% if line.players|length < line.size %}<p class="muted w-full text-center">Sem jogador suficiente em {{ {'GK':'goleiro','DEF':'defesa','MID':'meio','FWD':'ataque'}[line.group] }} ({{ line.players|length }}/{{ line.size }})</p>{% endif %}
+  </div>{% endfor %}
+</div>
+{% if not scope.demo %}<p class="flex flex-wrap gap-2"><a class="btn btn-primary" href="/imagens/totw.png">Imagem 1:1</a><a class="btn btn-ghost" href="/imagens/totw.png?formato=story">Imagem stories</a></p>{% endif %}
+{% endif %}
+{% endblock %}

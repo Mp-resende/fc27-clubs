@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     PARSER_VERSION: str = "parser-3.0"
     DEBUG: bool = False
 
+    # Produto
+    BILLING_ENABLED: bool = False
+    PUBLIC_URL: str = ""
+    ADMIN_EMAILS: str = ""
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = ""
+    SUPPORT_URL: str = "https://t.me/UpzinAtendimento"
+
     # Segurança / administração e webhooks
     ADMIN_API_KEY: str = ""
     PAYMENT_WEBHOOK_SECRET: str = ""

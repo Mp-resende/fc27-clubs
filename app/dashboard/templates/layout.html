@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Upzin Scouts{% endblock %}</title>
+  <meta name="theme-color" content="#08090D">
+  <link rel="icon" href="/static/assets/icone-32.png">
+  <link rel="apple-touch-icon" href="/static/assets/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen bg-brand-bg text-brand-text antialiased flex flex-col">
+  <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute btn btn-primary m-2">Pular para o conteúdo</a>
+  <header class="border-b border-white/10 bg-brand-surface">
+    <div class="mx-auto max-w-5xl px-3 py-3 flex flex-wrap items-center gap-1.5">
+      <a href="{{ '/dashboard' if user else '/scouts' }}" class="flex items-center gap-1.5 font-extrabold mr-auto text-sm sm:text-base">
+        <img src="/static/assets/upzin-simbolo.svg" alt="" width="28" height="28">
+        <span>Upzin <span class="text-brand-cyan">Scouts</span></span>
+      </a>
+      {% if user %}
+        {% if clubs and clubs|length > 1 and scope %}
+        <form method="post" action="/clube-ativo" class="order-last w-full sm:order-none sm:w-auto">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <label class="sr-only" for="clube">Clube ativo</label>
+          <select id="clube" name="tracked_id" class="input py-1.5" data-autosubmit>
+            {% for c in clubs %}<option value="{{ c.id }}" {% if c.id == scope.tracked_id %}selected{% endif %}>{{ c.club_name or c.club_id }}</option>{% endfor %}
+          </select>
+          <noscript><button class="btn btn-ghost">Trocar</button></noscript>
+        </form>
+        {% endif %}
+        <a class="btn btn-ghost" href="/meus-clubes">Times</a>
+        <a class="btn btn-ghost" href="/conta">Conta</a>
+      {% else %}
+        <a class="btn btn-ghost" href="/login">Entrar</a>
+        <a class="btn btn-primary" href="/cadastro">Criar conta</a>
+      {% endif %}
+    </div>
+    {% if scope %}
+    <nav aria-label="Seções do time" class="mx-auto max-w-5xl px-2 flex gap-1 overflow-x-auto">
+      {% for key, url, label in [('dashboard','/dashboard','Painel'),('matches','/partidas','Partidas'),('players','/jogadores','Jogadores'),('totw','/totw','TOTW'),('chemistry','/entrosamento','Duplas'),('compare','/comparar','Comparar'),('opponents','/adversarios','Adversários'),('analysis','/analise','Análise'),('championships','/campeonatos','Campeonatos'),('share','/compartilhar','Compartilhar')] %}
+        <a href="{{ url }}" class="tab {% if active == key %}tab-on{% endif %}" {% if active == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+  <main id="conteudo" class="mx-auto w-full max-w-5xl px-4 py-5 space-y-5 flex-1">
+    {% if scope and scope.demo %}
+    <p class="notice">Você está vendo uma <strong>demonstração</strong> com o clube {{ scope.name }}. <a class="link" href="/scouts">Procure o seu time</a>.</p>
+    {% endif %}
+    {% set msg = request.query_params.get('msg') %}{% set err = erro or request.query_params.get('erro') %}
+    {% if msg %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
+    {% if err %}<p class="alert" role="alert">{{ err }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="mx-auto w-full max-w-5xl px-4 py-6 text-xs text-brand-muted border-t border-white/10">
+    <p>O Upzin não é afiliado à EA Sports nem endossado por ela. Usamos dados públicos do jogo.</p>
+    <p class="mt-2 flex flex-wrap gap-4"><a class="link" href="/privacidade">Privacidade</a><a class="link" href="/termos">Termos</a><a class="link" href="{{ settings.SUPPORT_URL }}" rel="noopener">Suporte</a></p>
+  </footer>
+</body>
+</html>

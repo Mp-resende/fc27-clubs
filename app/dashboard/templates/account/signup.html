@@ -1,0 +1,14 @@
+{% extends "layout.html" %}
+{% block title %}Criar conta — Upzin Scouts{% endblock %}
+{% block content %}
+<form method="post" action="/cadastro" class="card mx-auto max-w-md space-y-3">
+  <h1 class="h1">Criar conta grátis</h1>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><input type="hidden" name="club_id" value="{{ club_id }}"><input type="hidden" name="platform" value="{{ platform }}">
+  {% if club_id %}<p class="notice">O time que você escolheu será conectado.</p>{% endif %}
+  <label class="label">E-mail<input class="input" type="email" name="email" value="{{ email or '' }}" autocomplete="email" required></label>
+  <label class="label">Senha (8 caracteres ou mais)<input class="input" type="password" name="password" minlength="8" maxlength="200" autocomplete="new-password" required></label>
+  <label class="flex gap-2 text-sm"><input type="checkbox" name="aceite" value="1" required> <span>Li e aceito os <a class="link" href="/termos" target="_blank">Termos</a> e a <a class="link" href="/privacidade" target="_blank">Política de Privacidade</a>.</span></label>
+  <button class="btn btn-primary w-full">Criar conta</button>
+  <p class="muted">Já tem conta? <a class="link" href="/login">Entrar</a></p>
+</form>
+{% endblock %}

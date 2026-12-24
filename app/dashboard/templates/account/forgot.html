@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}Recuperar senha — Upzin Scouts{% endblock %}
+{% block content %}
+<div class="card mx-auto max-w-md space-y-3"><h1 class="h1">Recuperar senha</h1>
+{% if not email_enabled %}<p>Fale com o <a class="link" href="{{ settings.SUPPORT_URL }}">suporte no Telegram</a> informando o e-mail da conta. Enviamos um link de uso único para criar uma senha nova.</p>
+{% elif sent %}<p class="notice">Se existir uma conta com este e-mail, o link foi enviado. Ele vale por 30 minutos.</p>
+{% else %}<form method="post" class="space-y-3"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><label class="label">E-mail<input class="input" type="email" name="email" required></label><button class="btn btn-primary w-full">Enviar link</button></form>{% endif %}
+<a class="link" href="/login">Voltar</a></div>
+{% endblock %}

@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :focus-visible { outline: 3px solid #38BDF8; outline-offset: 2px; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
+}
+@layer components {
+  .card { @apply rounded-2xl border border-white/10 bg-brand-card p-4; }
+  .h1 { @apply text-2xl font-extrabold; }
+  .h2 { @apply text-lg font-bold; }
+  .muted { @apply text-sm text-brand-muted; }
+  .link { @apply text-brand-cyan underline underline-offset-2; }
+  .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center rounded-xl px-3 py-2 text-sm font-bold text-center; }
+  .btn-primary { @apply bg-brand-mint text-black; }
+  .btn-ghost { @apply border border-white/20 text-brand-text hover:border-brand-cyan; }
+  .btn-danger { @apply border border-red-400/60 text-red-300; }
+  .input { @apply w-full min-h-[2.75rem] rounded-xl border border-white/20 bg-brand-surface px-3 py-2 text-base text-brand-text; }
+  .label { @apply flex flex-col gap-1 text-sm font-semibold; }
+  .notice { @apply rounded-xl border border-brand-cyan/40 bg-brand-cyan/10 p-3 text-sm; }
+  .alert { @apply rounded-xl border border-red-400/50 bg-red-500/10 p-3 text-sm; }
+  .tab { @apply shrink-0 rounded-lg px-3 py-2.5 text-sm font-semibold text-brand-muted; }
+  .tab-on { @apply bg-white/10 text-brand-mint; }
+  .badge { @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold; }
+  .badge-V { @apply bg-emerald-500/20 text-emerald-300; }
+  .badge-E { @apply bg-amber-500/20 text-amber-300; }
+  .badge-D { @apply bg-red-500/20 text-red-300; }
+  .table { @apply w-full text-left text-sm; }
+  .table th, .table td { @apply border-b border-white/10 py-2 pr-3; }
+}
