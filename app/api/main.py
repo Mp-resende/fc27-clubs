@@ -22,6 +22,7 @@ from app.api.routers import (
     players,
     public_ea,
     review,
+    tasks,
 )
 from app.config import settings
 from app.dashboard.routes import router as dashboard_router
@@ -91,6 +92,7 @@ app.include_router(analytics.router)
 app.include_router(review.router)
 app.include_router(ingest.router)
 app.include_router(export.router)
+app.include_router(tasks.router)
 app.include_router(dashboard_router)
 
 import pathlib
