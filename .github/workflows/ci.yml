@@ -29,5 +29,5 @@ jobs:
       - run: docker build -t scouts .
       - name: Subir o contêiner e consultar o health
         run: |
-          docker run -d -p 8000:8000 --name s scouts
+          docker run -d -p 8000:8000 --name scouts-ci scouts
           curl -sSf --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8000/health
