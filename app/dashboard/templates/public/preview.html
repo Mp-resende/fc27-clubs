@@ -6,7 +6,7 @@
 {% else %}
 <section class="card flex items-center gap-3">{% if club.crest_url %}<img src="{{ club.crest_url }}" alt="" width="64" height="64" data-hide-error>{% endif %}
   <div class="min-w-0"><h1 class="h1 break-words">{{ club.name }}</h1>
-  {% if club.overall %}<p class="muted">{% if club.overall.get('skillRating') %}Skill rating {{ club.overall.skillRating }} · {% endif %}{{ club.overall.get('wins', '—') }}V {{ club.overall.get('ties', '—') }}E {{ club.overall.get('losses', '—') }}D na temporada</p>{% endif %}</div></section>
+  {% if club.overall %}<p class="muted">{% if club.overall.get('skillRating') %}Skill rating {{ club.overall.skillRating }} · {% endif %}{{ club.overall.get('wins', '—') }}V {{ club.overall.get('ties', '—') }}E {{ club.overall.get('losses', '—') }}D no total, segundo a EA</p>{% endif %}</div></section>
 <div class="card space-y-2"><h2 class="h2">É o seu time?</h2><p class="muted">Crie a conta grátis para guardar o histórico: a EA apaga os jogos antigos.</p>
   {% if user %}<form method="post" action="/meus-clubes/adicionar"><input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}"><input type="hidden" name="club_id" value="{{ club_id }}"><input type="hidden" name="platform" value="{{ platform }}"><button class="btn btn-primary w-full">Acompanhar este time</button></form>
   {% else %}<a class="btn btn-primary w-full" href="/cadastro?clube={{ club_id }}&plataforma={{ platform }}">É o meu time, criar conta</a>{% endif %}</div>
