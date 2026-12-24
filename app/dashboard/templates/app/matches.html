@@ -6,5 +6,5 @@
   {% for url, label, on in [('/partidas','Todas', not filtro and not tipo),('/partidas?tipo=league','Liga', tipo=='league'),('/partidas?tipo=friendly','Amistosos', tipo=='friendly'),('/partidas?tipo=playoff','Playoffs', tipo=='playoff'),('/partidas?filtro=revisar','Conferir', filtro=='revisar')] %}<a class="tab {% if on %}tab-on{% endif %}" href="{{ url }}">{{ label }}</a>{% endfor %}
 </div>
 {{ match_list(matches, 'Nenhuma partida neste filtro.') }}
-{% if not scope.demo %}<p><a class="link" href="/exportar/partidas.csv">Baixar partidas (CSV)</a></p>{% endif %}
+<p><a class="link" href="/exportar/partidas.csv">Baixar partidas (CSV)</a></p>
 {% endblock %}

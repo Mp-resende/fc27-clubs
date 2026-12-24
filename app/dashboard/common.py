@@ -80,7 +80,9 @@ class Ctx:
 
 
 def viewer(db: Session = Depends(get_db), user: User | None = Depends(get_optional_user)) -> Ctx:
-    """Leitura: conta com time ou visitante na demonstração."""
+    """Conta com time. Visitante vai para o login."""
+    if user is None:
+        raise go("/login?erro=Entre+na+sua+conta+para+continuar.")
     scope = resolve_scope(db, user)
     if scope is None:
         raise go("/meus-clubes")
@@ -88,7 +90,5 @@ def viewer(db: Session = Depends(get_db), user: User | None = Depends(get_option
 
 
 def owner(ctx: Ctx = Depends(viewer)) -> Ctx:
-    """Escrita e leitura privada: só o dono, nunca a demonstração."""
-    if ctx.user is None or ctx.scope.demo:
-        raise go("/login?erro=Entre+na+sua+conta+para+continuar.")
+    """Escrita e leitura privada: só o dono."""
     return ctx

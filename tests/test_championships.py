@@ -16,7 +16,7 @@ from app.db.models import Match, MatchClassification, User
 from app.worker.ingestor import ingest
 
 PARSER_VERSION = "parser-3.0"
-CLUB_ID = "682077"
+CLUB_ID = "900001"
 MATCH_ID = "1000000000001"
 SECOND_MATCH_ID = "1000000000002"
 
@@ -68,7 +68,7 @@ def db_with_data(session_factory, ea_client_mock):  # type: ignore[no-untyped-de
     def _fake_user() -> User:
         return User(
             id=1,
-            email="test_champ@mvl.com",
+            email="test_champ@example.com",
             password_hash="x",
             salt="y",
             plan_tier="pro",
@@ -100,7 +100,7 @@ def db_with_two_matches(session_factory, two_match_client):  # type: ignore[no-u
     def _fake_user() -> User:
         return User(
             id=1,
-            email="test_champ@mvl.com",
+            email="test_champ@example.com",
             password_hash="x",
             salt="y",
             plan_tier="pro",

@@ -39,7 +39,7 @@ def _seed_player(db: Session, player_key: str = "k1", name: str = "Dougg Rooney"
         PlayerMatchStats(
             match_id="m1",
             player_key=player_key,
-            club_id="682077",
+            club_id="900001",
             playername=name,
             position="forward",
             seconds_played=900,
@@ -52,7 +52,7 @@ def _seed_player(db: Session, player_key: str = "k1", name: str = "Dougg Rooney"
 def _member(db: Session, name: str) -> None:
     db.add(
         ClubMember(
-            club_id="682077",
+            club_id="900001",
             platform="common-gen5",
             name=name,
             raw_json="{}",
@@ -101,7 +101,7 @@ def test_parse_member_stats_shape() -> None:
         ],
         "positionCount": {},
     }
-    rows = parse_member_stats("682077", payload, "common-gen5")
+    rows = parse_member_stats("900001", payload, "common-gen5")
     assert len(rows) == 1
     row = rows[0]
     assert row["name"] == "Dougg Rooney"
@@ -115,7 +115,7 @@ def test_parse_member_stats_shape() -> None:
 
 def test_parse_member_stats_skips_blank_names() -> None:
     rows = parse_member_stats(
-        "682077", {"members": [{"name": "-"}], "positionCount": {}}, "common-gen5"
+        "900001", {"members": [{"name": "-"}], "positionCount": {}}, "common-gen5"
     )
     assert rows == []
 
@@ -133,7 +133,7 @@ def test_parse_member_career_shape() -> None:
             }
         ]
     }
-    rows = parse_member_career("682077", payload, "common-gen5")
+    rows = parse_member_career("900001", payload, "common-gen5")
     assert rows[0]["man_of_the_match"] == 12
     assert rows[0]["rating_avg"] == pytest.approx(6.9)
 
@@ -149,7 +149,7 @@ def test_parse_overall_stats_basic() -> None:
         "skillRating": "1794",
         "reputationtier": "1",
     }
-    parsed = parse_overall_stats("682077", raw, "common-gen5")
+    parsed = parse_overall_stats("900001", raw, "common-gen5")
     assert parsed["games_played"] == 123
     assert parsed["skill_rating"] == 1794
     assert parsed["reputation_tier"] == 1
@@ -163,11 +163,11 @@ def test_link_members_auto_by_name(db_session: Session) -> None:
     _seed_player(db_session)
     _member(db_session, "Dougg Rooney")
 
-    result = link_members(db_session, "682077", "common-gen5")
+    result = link_members(db_session, "900001", "common-gen5")
     assert result["linked"] == 1
     member = db_session.get(
         ClubMember,
-        {"club_id": "682077", "platform": "common-gen5", "name": "Dougg Rooney"},
+        {"club_id": "900001", "platform": "common-gen5", "name": "Dougg Rooney"},
     )
     assert member.player_key == "k1"
 
@@ -176,14 +176,14 @@ def test_link_members_respects_alias(db_session: Session) -> None:
     _seed_player(db_session, player_key="k1", name="Dougg Rooney")
     _member(db_session, "D. Rooney")  # EA name differs from the in-match name
 
-    link_member(db_session, "682077", "common-gen5", "D. Rooney", "k1")
+    link_member(db_session, "900001", "common-gen5", "D. Rooney", "k1")
     db_session.flush()
 
-    result = link_members(db_session, "682077", "common-gen5")
+    result = link_members(db_session, "900001", "common-gen5")
     assert result["linked"] == 1
     member = db_session.get(
         ClubMember,
-        {"club_id": "682077", "platform": "common-gen5", "name": "D. Rooney"},
+        {"club_id": "900001", "platform": "common-gen5", "name": "D. Rooney"},
     )
     assert member.player_key == "k1"
 
@@ -191,29 +191,29 @@ def test_link_members_respects_alias(db_session: Session) -> None:
 def test_link_members_unmatched_stays_unresolved(db_session: Session) -> None:
     _seed_player(db_session)
     _member(db_session, "Totalmente Outro")
-    result = link_members(db_session, "682077", "common-gen5")
+    result = link_members(db_session, "900001", "common-gen5")
     assert result["unresolved"] == 1
     member = db_session.get(
         ClubMember,
-        {"club_id": "682077", "platform": "common-gen5", "name": "Totalmente Outro"},
+        {"club_id": "900001", "platform": "common-gen5", "name": "Totalmente Outro"},
     )
     assert member.player_key is None
 
 
 def test_link_member_persists_manual_alias(db_session: Session) -> None:
     _seed_player(db_session)
-    link_member(db_session, "682077", "common-gen5", "Some Name", "k1")
+    link_member(db_session, "900001", "common-gen5", "Some Name", "k1")
     db_session.flush()
     _member(db_session, "Some Name")
 
-    link_members(db_session, "682077", "common-gen5")
+    link_members(db_session, "900001", "common-gen5")
     member = db_session.get(
         ClubMember,
-        {"club_id": "682077", "platform": "common-gen5", "name": "Some Name"},
+        {"club_id": "900001", "platform": "common-gen5", "name": "Some Name"},
     )
     assert member.player_key == "k1"
 
 
 def test_link_member_rejects_empty_name(db_session: Session) -> None:
     with pytest.raises(ValueError):
-        link_member(db_session, "682077", "common-gen5", "   ", "k1")
+        link_member(db_session, "900001", "common-gen5", "   ", "k1")

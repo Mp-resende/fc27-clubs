@@ -7,7 +7,6 @@
 <ul class="grid gap-2 sm:grid-cols-2">{% for p in players %}
   <li><a class="card block hover:border-brand-cyan" href="/jogadores/{{ p.player_key }}"><span class="block truncate font-bold">{{ p.playername }}</span>
   <span class="muted">{{ p.matches }} jogo{{ '' if p.matches == 1 else 's' }} · {{ p.goals }} gols · {{ p.assists }} assist. · nota {{ p.avg_rating or '—' }}</span></a></li>{% endfor %}</ul>
-{% if not scope.demo %}
 <p><a class="link" href="/exportar/jogadores.csv">Baixar estatísticas (CSV)</a></p>
 {% if members and players %}<details class="card"><summary class="h2 cursor-pointer">Vincular nomes do elenco da EA</summary>
   <p class="muted my-2">Use quando o nome no elenco da EA for diferente do nome nas partidas.</p>
@@ -15,5 +14,5 @@
     <span class="w-40 truncate">{{ m.name }}</span><label class="sr-only" for="v{{ loop.index }}">Jogador de {{ m.name }}</label>
     <select id="v{{ loop.index }}" class="input flex-1" name="player_key"><option value="">—</option>{% for p in players %}<option value="{{ p.player_key }}" {% if m.player_key == p.player_key %}selected{% endif %}>{{ p.playername }}</option>{% endfor %}</select>
     <button class="btn btn-ghost">Salvar</button></form>{% endfor %}
-</details>{% endif %}{% endif %}
+</details>{% endif %}
 {% endblock %}

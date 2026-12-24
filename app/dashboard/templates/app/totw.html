@@ -11,6 +11,6 @@
     {% if line.players|length < line.size %}<p class="muted w-full text-center">Sem jogador suficiente em {{ {'GK':'goleiro','DEF':'defesa','MID':'meio','FWD':'ataque'}[line.group] }} ({{ line.players|length }}/{{ line.size }})</p>{% endif %}
   </div>{% endfor %}
 </div>
-{% if not scope.demo %}<p class="flex flex-wrap gap-2"><a class="btn btn-primary" href="/imagens/totw.png">Imagem 1:1</a><a class="btn btn-ghost" href="/imagens/totw.png?formato=story">Imagem stories</a></p>{% endif %}
+<p class="flex flex-wrap gap-2"><a class="btn btn-primary" href="/imagens/totw.png">Imagem 1:1</a><a class="btn btn-ghost" href="/imagens/totw.png?formato=story">Imagem stories</a></p>
 {% endif %}
 {% endblock %}

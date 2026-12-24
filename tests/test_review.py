@@ -32,7 +32,7 @@ from app.db.models import (
 from app.worker.ingestor import ingest
 
 PARSER_VERSION = "parser-3.0"
-CLUB_ID = "682077"
+CLUB_ID = "900001"
 OPPONENT_ID = "999999"
 
 
@@ -137,7 +137,7 @@ def api_client(session_factory):  # type: ignore[no-untyped-def]
     def _fake_user() -> User:
         return User(
             id=1,
-            email="test_review@mvl.com",
+            email="test_review@example.com",
             password_hash="x",
             salt="y",
             plan_tier="pro",
@@ -238,7 +238,7 @@ def test_group_stage_3x0_needs_review_and_campaign_excludes_it(
 
 def test_parse_summary_text_extracts_score() -> None:
     data = parse_summary_text(
-        "PLACAR FINAL\nMVL ES 2 - 1 Adversario\nGol: Striker 32'"
+        "PLACAR FINAL\nTime Teste 2 - 1 Adversario\nGol: Striker 32'"
     )
     assert data["club_a_goals"] == 2
     assert data["club_b_goals"] == 1
@@ -252,12 +252,12 @@ def test_parse_summary_text_ignores_dates() -> None:
 
 def test_normalize_and_align_extraction() -> None:
     normalized = normalize_extraction(
-        {"home_team": "Rival FC", "away_team": "MVL ES", "home_goals": 2, "away_goals": 2}
+        {"home_team": "Rival FC", "away_team": "Time Teste", "home_goals": 2, "away_goals": 2}
     )
     assert normalized["club_a_goals"] == 2
     assert normalized["club_b_goals"] == 2
 
-    aligned, warnings = align_extraction(dict(normalized), "MVL ES", "Rival FC")
+    aligned, warnings = align_extraction(dict(normalized), "Time Teste", "Rival FC")
     assert aligned["club_a_goals"] == 2
     assert aligned["club_b_goals"] == 2
     assert aligned["swapped"] is True

@@ -8,7 +8,7 @@ from app.worker.ingestor import ingest
 
 
 PARSER_VERSION = "parser-3.0"
-CLUB_ID = "682077"
+CLUB_ID = "900001"
 
 
 def test_insert_once(db_session: Session, sample_match_raw: dict, ea_client_mock: object) -> None:
@@ -36,7 +36,7 @@ def test_both_clubs_in_club_matches(db_session: Session, sample_match_raw: dict,
     ingest(CLUB_ID, db_session, ea_client_mock, PARSER_VERSION)  # type: ignore[arg-type]
     club_matches = db_session.query(ClubMatch).all()
     club_ids = {cm.club_id for cm in club_matches}
-    assert "682077" in club_ids
+    assert "900001" in club_ids
     assert "999999" in club_ids
 
 

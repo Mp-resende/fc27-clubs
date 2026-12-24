@@ -32,7 +32,6 @@ def active_clubs(db: Session) -> list[tuple[str, str]]:
         .filter(TrackedClub.is_active == 1)
         .distinct()
     }
-    pairs.add((settings.CLUB_ID, settings.PLATFORM))  # a demonstração também fica viva
     return sorted(pairs)
 
 

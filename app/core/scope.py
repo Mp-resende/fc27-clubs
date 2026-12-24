@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
-from app.config import settings
 from app.core.analytics import MatchFilters, filtered_after
 from app.core.result import calc_result
 from app.core.review import is_counted
@@ -25,15 +24,11 @@ class Scope:
     club_id: str
     platform: str
     name: str
-    tracked: TrackedClub | None = None
+    tracked: TrackedClub
 
     @property
-    def demo(self) -> bool:
-        return self.tracked is None
-
-    @property
-    def tracked_id(self) -> int | None:
-        return self.tracked.id if self.tracked else None
+    def tracked_id(self) -> int:
+        return self.tracked.id
 
 
 def user_clubs(db: Session, user: User | None) -> list[TrackedClub]:
@@ -57,15 +52,8 @@ def scope_of(db: Session, tracked: TrackedClub) -> Scope:
     return Scope(tracked.club_id, tracked.platform, name, tracked)
 
 
-def demo_scope(db: Session) -> Scope:
-    name = club_name(db, settings.CLUB_ID, settings.PLATFORM, settings.CLUB_NAME)
-    return Scope(settings.CLUB_ID, settings.PLATFORM, name)
-
-
 def resolve_scope(db: Session, user: User | None) -> Scope | None:
-    """Visitante: demonstração. Conta sem clube: None (vai para o cadastro de clube)."""
-    if user is None:
-        return demo_scope(db)
+    """Time ativo da conta; None para visitante ou conta sem time."""
     clubs = user_clubs(db, user)
     if not clubs:
         return None

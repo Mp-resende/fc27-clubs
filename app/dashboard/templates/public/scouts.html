@@ -14,5 +14,5 @@
 {% if results %}<ul class="space-y-2">{% for c in results[:20] %}<li><a class="card flex items-center gap-3 hover:border-brand-cyan" href="/clube/{{ c.platform }}/{{ c.club_id }}">
   {% if c.crest_url %}<img src="{{ c.crest_url }}" alt="" width="48" height="48" loading="lazy" data-hide-error>{% endif %}
   <span class="min-w-0"><span class="block truncate font-bold">{{ c.name }}</span><span class="muted">{% if c.division %}Divisão {{ c.division }} · {% endif %}{% if c.games is not none %}{{ c.games }} jogos · {{ c.wins }}V {{ c.ties }}E {{ c.losses }}D{% endif %}</span></span></a></li>{% endfor %}</ul>{% endif %}
-{% if not q %}<p><a class="link" href="/dashboard">Ver uma demonstração</a></p>{% endif %}
+
 {% endblock %}

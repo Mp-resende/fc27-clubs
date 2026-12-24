@@ -22,7 +22,7 @@ from app.db.models import ClubMatch, Match
 def _match(match_id: str, played_at: str, code: str = "5") -> Match:
     return Match(
         match_id=match_id,
-        club_a_id="682077",
+        club_a_id="900001",
         club_b_id="100",
         played_at=played_at,
         review_status="valid",
@@ -32,7 +32,7 @@ def _match(match_id: str, played_at: str, code: str = "5") -> Match:
 
 def _club_match(match_id: str, gf: int, ga: int) -> ClubMatch:
     return ClubMatch(
-        club_id="682077",
+        club_id="900001",
         match_id=match_id,
         goals_for=gf,
         goals_against=ga,
@@ -154,11 +154,11 @@ def test_h2h_summary_filters_by_opponent() -> None:
         (_club_match("m1", 2, 1), _match("m1", "2026-01-02T10:00:00Z")),
         (_club_match("m2", 0, 1), _match("m2", "2026-01-01T10:00:00Z", code="1")),
     ]
-    summary = analytics.h2h_summary(rows, "682077", "100")
+    summary = analytics.h2h_summary(rows, "900001", "100")
     assert summary["played"] == 2
     assert summary["opponent_id"] == "100"
     assert len(summary["meetings"]) == 2
-    other = analytics.h2h_summary(rows, "682077", "999")
+    other = analytics.h2h_summary(rows, "900001", "999")
     assert other["played"] == 0
 
 
@@ -177,7 +177,7 @@ def _fake_overall(parsed: dict[str, object]) -> object:
 
 def test_parse_overall_stats_last_results_codes() -> None:
     raw = {
-        "clubId": "682077",
+        "clubId": "900001",
         "gamesPlayed": "10",
         "wins": "5",
         "ties": "2",
@@ -193,7 +193,7 @@ def test_parse_overall_stats_last_results_codes() -> None:
         "lastOpponent3": "632947",
         "finishesInDivision31": "2",
     }
-    parsed = parse_overall_stats("682077", raw, "common-gen5")
+    parsed = parse_overall_stats("900001", raw, "common-gen5")
     assert json.loads(parsed["last_results"]) == [
         {"result": 1, "opponent": "1569491"},
         {"result": 3, "opponent": "224806"},
@@ -220,7 +220,7 @@ def test_goals_chart_uses_reverse_chronology() -> None:
         (_club_match("m2", 1, 3), _match("m2", "2026-01-02T10:00:00Z")),
     ]
     names = {"100": "Rival"}
-    chart = analytics.goals_chart(rows, "682077", names)
+    chart = analytics.goals_chart(rows, "900001", names)
     assert chart["labels"] == ["Rival", "Rival"]  # oldest first
     assert chart["goals_for"] == [1, 2]
     assert chart["goals_against"] == [3, 0]
@@ -230,7 +230,7 @@ def test_recent_matches_fields() -> None:
     rows = [
         (_club_match("m1", 2, 0), _match("m1", "2026-01-02T10:00:00Z", code="1")),
     ]
-    view = analytics.recent_matches(rows, {"100": "Rival"}, "682077")
+    view = analytics.recent_matches(rows, {"100": "Rival"}, "900001")
     item = view[0]
     assert item["opponent_name"] == "Rival"
     assert item["letter"] == "W"

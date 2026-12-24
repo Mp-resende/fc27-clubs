@@ -2,7 +2,6 @@
 {% block title %}Campeonatos — {{ scope.name }}{% endblock %}
 {% block content %}
 <h1 class="h1">Campeonatos</h1>
-{% if scope.demo %}<p class="card muted">Crie sua conta para organizar os campeonatos do seu time.</p>{% else %}
-<form method="post" action="/campeonatos" class="card flex flex-wrap items-end gap-2">{{ csrf(request) }}<label class="label flex-1">Nome<input class="input" name="name" maxlength="80" required></label><button class="btn btn-primary">Criar</button></form>{% endif %}
+<form method="post" action="/campeonatos" class="card flex flex-wrap items-end gap-2">{{ csrf(request) }}<label class="label flex-1">Nome<input class="input" name="name" maxlength="80" required></label><button class="btn btn-primary">Criar</button></form>
 <ul class="space-y-2">{% for champ, c in items %}<li><a class="card flex justify-between gap-2" href="/campeonatos/{{ champ.id }}"><span class="truncate font-bold">{{ champ.name }}{% if champ.status == 'archived' %} (arquivado){% endif %}</span><span class="muted whitespace-nowrap">{{ c.wins }}V {{ c.draws }}E {{ c.losses }}D · {{ c.points }} pts</span></a></li>{% endfor %}</ul>
 {% endblock %}

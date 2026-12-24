@@ -15,7 +15,7 @@ from app.db.models import (
 from app.worker.ingestor import ingest, sync_club_profile
 
 PARSER_VERSION = "parser-3.0"
-CLUB_ID = "682077"
+CLUB_ID = "900001"
 
 
 def test_fetch_covers_all_match_types_and_dedupes(
@@ -81,7 +81,7 @@ def test_sync_club_profile_upserts_snapshot(db_session: Session) -> None:
         Club(
             club_id=CLUB_ID,
             platform="common-gen5",
-            name="MVL ES",
+            name="Time Teste",
             first_seen_at="2026-01-01T00:00:00Z",
             updated_at="2026-01-01T00:00:00Z",
         )

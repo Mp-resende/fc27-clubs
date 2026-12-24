@@ -17,7 +17,6 @@
   {% for s in group %}<tr><td class="max-w-[9rem] truncate">{{ s.playername }}</td><td>{{ s.rating if s.rating is not none else '—' }}</td><td>{{ s.goals }}</td><td>{{ s.assists }}</td><td>{{ s.passes_made }}/{{ s.pass_attempts }}</td><td>{{ s.tackles_made }}</td></tr>{% endfor %}
   </tbody></table></div>{% endif %}
 </section>{% endfor %}
-{% if not scope.demo %}
 <section class="card space-y-4"><h2 class="h2">Ajustes do seu time</h2>
   <p class="muted">Só a sua conta vê estas mudanças. O adversário continua com o resultado dele.</p>
   <form method="post" action="/partidas/{{ match.match_id }}/acao" class="flex flex-wrap gap-2">{{ csrf(request) }}
@@ -43,5 +42,5 @@
     <button class="btn btn-ghost">Enviar print</button></form>
   {% for e in evidence %}<a class="link block" href="/evidencias/{{ e.id }}" target="_blank">Print enviado em {{ e.created_at|when }}</a>{% endfor %}
   <p class="flex flex-wrap gap-2">{% for kind, label in [('resultado','Imagem do resultado'),('craque','Craque do jogo')] %}<a class="btn btn-primary" href="/imagens/{{ kind }}.png?partida={{ match.match_id }}">{{ label }} 1:1</a><a class="btn btn-ghost" href="/imagens/{{ kind }}.png?partida={{ match.match_id }}&formato=story">{{ label }} stories</a>{% endfor %}</p>
-</section>{% endif %}
+</section>
 {% endblock %}

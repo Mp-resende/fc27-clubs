@@ -22,7 +22,7 @@ from app.db.models import MatchEvidence, PasswordReset, TrackedClub, User
 from app.worker import collect
 from app.worker.ingestor import ingest
 
-MINE, RIVAL = "682077", "999999"
+MINE, RIVAL = "900001", "999999"
 PASSWORD = "senha-de-teste-123"
 
 
@@ -42,9 +42,9 @@ class FakeEA:
     def search_club_by_name(self, name, all_columns=False):
         if self.fail:
             raise ConnectionError("fora do ar")
-        if "mvl" not in name.lower():
+        if "teste" not in name.lower():
             return []
-        return [{"clubId": MINE, "clubName": "MVL ES", "currentDivision": "3",
+        return [{"clubId": MINE, "clubName": "Time Teste", "currentDivision": "3",
                  "wins": "1", "ties": "0", "losses": "0", "gamesPlayed": "1", "clubInfo": {}}]
 
     def get_club_overall_stats(self, club_id):
@@ -117,13 +117,13 @@ def _match_id(raws) -> str:
 
 def test_captain_path_from_search_to_shared_link(factory, raws):
     visitor = _client()
-    assert "MVL ES" in visitor.get("/scouts?q=mvl").text
+    assert "Time Teste" in visitor.get("/scouts?q=teste").text
     preview = visitor.get(f"/clube/common-gen5/{MINE}").text
-    assert "MVL ES" in preview and f"clube={MINE}" in preview
+    assert "Time Teste" in preview and f"clube={MINE}" in preview
 
     captain = _account("capitao@teste.test", MINE)
     dashboard = captain.get("/dashboard")
-    assert dashboard.status_code == 200 and "MVL ES" in dashboard.text
+    assert dashboard.status_code == 200 and "Time Teste" in dashboard.text
     assert "demonstração" not in dashboard.text
 
     assert _post(captain, "/compartilhar/link/ativar").status_code == 303
@@ -160,7 +160,7 @@ def test_player_pages_images_and_overlay(factory, raws):
     _post(captain, "/compartilhar/overlay/ativar")
     with factory() as db:
         token = db.query(TrackedClub).one().overlay_token
-    assert "MVL ES" in _client().get(f"/obs/{token}").text
+    assert "Time Teste" in _client().get(f"/obs/{token}").text
 
 
 def test_two_accounts_never_see_or_change_each_others_data(factory, raws):
@@ -173,7 +173,7 @@ def test_two_accounts_never_see_or_change_each_others_data(factory, raws):
                  {"acao": "placar", "goals_for": "9", "goals_against": "0"}).status_code == 303
     assert "9–0" in ana.get(f"/partidas/{match}").text
     assert "1–3" in bia.get(f"/partidas/{match}").text
-    assert "3–1" in _client().get(f"/partidas/{match}").text  # demonstração intacta
+    assert _client().get(f"/partidas/{match}").status_code == 303  # sem conta, nada
 
     created = _post(ana, "/campeonatos", {"name": "Copa da Ana"})
     url = created.headers["location"]
@@ -202,7 +202,8 @@ def test_two_accounts_never_see_or_change_each_others_data(factory, raws):
 
 def test_anonymous_cannot_write_or_read_private_data(factory, raws):
     visitor, match = _client(), _match_id(raws)
-    assert "demonstração" in visitor.get("/dashboard").text
+    for url in ("/dashboard", "/partidas", "/jogadores", "/totw"):
+        assert visitor.get(url).headers["location"].startswith("/login"), url
     for url in ("/conta", "/meus-clubes", "/compartilhar", "/exportar/partidas.csv", "/imagens/totw.png"):
         assert visitor.get(url).status_code == 303, url
     assert _post(visitor, f"/partidas/{match}/acao", {"acao": "anular"}).headers["location"].startswith("/login")
@@ -322,7 +323,7 @@ def test_ea_down_keeps_saved_data_and_backs_off(factory):
 
 def test_health_reports_db_and_collection(factory):
     body = _client().get("/health").json()
-    assert body["db"] == "ok" and body["coleta"]["clubs"] >= 1
+    assert body["db"] == "ok" and body["coleta"]["clubs"] == 0  # nenhum time sem conta
 
 
 def test_video_link_only_youtube_or_twitch(factory, raws):

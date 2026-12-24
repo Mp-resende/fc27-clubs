@@ -5,14 +5,14 @@
   "seasonId": "27",
   "gameNumber": "42",
   "clubs": {
-    "682077": {
+    "900001": {
       "goals": "3",
       "winnerByDnf": "0",
-      "details": { "name": "MVL ES" },
+      "details": { "name": "Time Teste" },
       "teamId": "10001",
-      "crestAssetId": "crest_682077",
-      "crestUrl": "https://example.com/crests/682077.png",
-      "stadiumName": "Estádio MVL",
+      "crestAssetId": "crest_900001",
+      "crestUrl": "https://example.com/crests/900001.png",
+      "stadiumName": "Estádio Teste",
       "regionId": "1",
       "aggregate": {
         "goals": "3",
@@ -55,7 +55,7 @@
     }
   },
   "players": {
-    "682077": {
+    "900001": {
       "player_a1": {
         "playername": "Striker7",
         "position": "ST",

@@ -12,7 +12,7 @@ def _make_match() -> dict[str, object]:
         "matchId": "1000000000001",
         "timestamp": 1767297600,
         "clubs": {
-            "682077": {
+            "900001": {
                 "goals": "3",
                 "winnerByDnf": "0",
                 "matchType": "friendlyMatch",
@@ -53,7 +53,7 @@ def test_parse_match_top_level_fallback() -> None:
         "seasonId": "27",
         "gameNumber": "7",
         "clubs": {
-            "682077": {"goals": "0", "winnerByDnf": "0"},
+            "900001": {"goals": "0", "winnerByDnf": "0"},
             "999999": {"goals": "0", "winnerByDnf": "0"},
         },
         "players": {},
@@ -68,8 +68,8 @@ def test_canonical_club_order() -> None:
     """Club with the numerically smaller ID is always club_a."""
     raw = _make_match()
     result = parse_match(raw, PARSER_VERSION)
-    # 682077 < 999999
-    assert result["club_a_id"] == "682077"
+    # 900001 < 999999
+    assert result["club_a_id"] == "900001"
     assert result["club_b_id"] == "999999"
     assert result["club_a_goals"] == 3
     assert result["club_b_goals"] == 1
@@ -119,7 +119,7 @@ def test_parse_player_rating_null_when_zero_seconds() -> None:
         "match_event_aggregate_2": "",
         "match_event_aggregate_3": "",
     }
-    result = parse_player("player_key_x", "682077", "match_1", player_data)
+    result = parse_player("player_key_x", "900001", "match_1", player_data)
     assert result["rating"] is None, "rating must be None when secondsPlayed == 0, not 0.0"
 
 

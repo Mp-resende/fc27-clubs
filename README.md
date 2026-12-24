@@ -40,7 +40,7 @@ Copie `.env.example` para `.env` e ajuste se necessário:
 copy .env.example .env
 ```
 
-Os valores padrão já apontam para o clube de demonstração (**Clube Demo**, ID `682077`) na plataforma `common-gen5`.
+Não há clube pré-configurado: cada conta escolhe o seu time.
 
 ## Como iniciar
 
@@ -79,7 +79,7 @@ A análise do time (métricas derivadas, H2H, sessões, telemetria) está docume
 ## O que tem
 
 Cada conta acompanha até 5 clubes e só enxerga os próprios ajustes. Sem conta, há busca por nome,
-prévia real do clube e uma demonstração. Telas: painel, partidas, jogadores (radar), time da semana,
+prévia real do clube. Telas: painel, partidas, jogadores (radar), time da semana,
 duplas, comparação, dossiê do adversário, análise, campeonatos, imagens, link público e overlay de OBS.
 
 ## API (bot do Telegram)

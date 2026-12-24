@@ -47,9 +47,6 @@
     {% endif %}
   </header>
   <main id="conteudo" class="mx-auto w-full max-w-5xl px-4 py-5 space-y-5 flex-1">
-    {% if scope and scope.demo %}
-    <p class="notice">Você está vendo uma <strong>demonstração</strong> com o clube {{ scope.name }}. <a class="link" href="/scouts">Procure o seu time</a>.</p>
-    {% endif %}
     {% set msg = request.query_params.get('msg') %}{% set err = erro or request.query_params.get('erro') %}
     {% if msg %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
     {% if err %}<p class="alert" role="alert">{{ err }}</p>{% endif %}

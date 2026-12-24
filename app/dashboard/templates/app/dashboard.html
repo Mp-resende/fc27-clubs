@@ -4,7 +4,7 @@
 <div class="flex flex-wrap items-end justify-between gap-3">
   <div><h1 class="h1">{{ scope.name }}</h1>
     <p class="muted">{% if sync.last_success_at %}Atualizado em {{ sync.last_success_at|when }}{% else %}Aguardando a primeira coleta{% endif %}{% if sync.last_error %} · a EA falhou na última tentativa, mostrando os dados salvos{% endif %}</p></div>
-  {% if not scope.demo %}<form method="post" action="/sincronizar">{{ csrf(request) }}<button class="btn btn-ghost">Atualizar agora</button></form>{% endif %}
+  <form method="post" action="/sincronizar">{{ csrf(request) }}<button class="btn btn-ghost">Atualizar agora</button></form>
 </div>
 {% if not local.played %}
   <div class="card space-y-2"><h2 class="h2">Ainda não há jogos registrados</h2>

@@ -11,6 +11,6 @@
 <section class="card"><h3 class="h2">Quem marcar de perto</h3><ul class="divide-y divide-white/10">{% for p in dossier.threats %}<li class="py-2 flex justify-between gap-2"><span class="truncate">{{ p.name }}</span><span class="muted whitespace-nowrap">{{ p.matches }} j · {{ p.goals }} g · {{ p.assists }} a · nota {{ p.avg_rating }}</span></li>{% endfor %}</ul></section>
 <section class="card space-y-2"><h3 class="h2">Temporada dele na EA</h3>
   {% if dossier.official %}<p>{{ dossier.official.wins }} vitórias · {{ dossier.official.get('ties', dossier.official.get('draws')) }} empates · {{ dossier.official.losses }} derrotas</p>{% else %}<p class="muted">Ainda não buscamos.</p>{% endif %}
-  {% if not scope.demo %}<form method="post" action="/adversarios/{{ dossier.id }}/atualizar">{{ csrf(request) }}<button class="btn btn-ghost">Buscar na EA</button></form>{% endif %}</section>
+  <form method="post" action="/adversarios/{{ dossier.id }}/atualizar">{{ csrf(request) }}<button class="btn btn-ghost">Buscar na EA</button></form></section>
 {% endif %}
 {% endblock %}

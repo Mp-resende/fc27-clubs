@@ -68,7 +68,7 @@ def test_import_matches_is_idempotent(tmp_path, sample_match_raw):
     for path in (source, target):
         migrate.upgrade(create_engine(f"sqlite:///{path}"))
     with Session(create_engine(f"sqlite:///{source}")) as db:
-        ingest("682077", db, Client(), "test", platform="common-gen5")
+        ingest("900001", db, Client(), "test", platform="common-gen5")
     assert copy(source, target, write=False)["matches"] == 1
     assert copy(source, target, write=True)["matches"] == 1
     assert copy(source, target, write=True)["matches"] == 0
